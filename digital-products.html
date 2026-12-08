@@ -281,6 +281,7 @@
         products.forEach((product) => {
             const card = document.createElement("div");
             card.className = "card";
+            card.id = "product-" + product.id;
 
             card.innerHTML = `
                 <div class="preview-wrap">
@@ -303,6 +304,22 @@
         grid.querySelectorAll(".buy-btn").forEach((btn) => {
             btn.addEventListener("click", () => startPurchase(btn.dataset.id, products));
         });
+
+        // If we arrived here from a "Buy Print" link (e.g. from a course
+        // page's Watch & Buy card), scroll to and highlight that product.
+        const params = new URLSearchParams(window.location.search);
+        const highlightId = params.get("highlight");
+        if (highlightId) {
+            const targetCard = document.getElementById("product-" + highlightId);
+            if (targetCard) {
+                targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
+                targetCard.style.outline = "3px solid #b76e79";
+                targetCard.style.outlineOffset = "4px";
+                setTimeout(() => {
+                    targetCard.style.outline = "none";
+                }, 3000);
+            }
+        }
     }
 
     async function startPurchase(productId, products) {

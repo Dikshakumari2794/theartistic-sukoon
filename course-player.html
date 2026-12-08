@@ -133,6 +133,83 @@
             text-decoration: none;
         }
 
+        .watch-buy-box {
+            grid-column: 1 / -1;
+            background: white;
+            border-radius: 14px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.07);
+            padding: 24px;
+            margin-top: 10px;
+        }
+
+        .watch-buy-box h3 {
+            color: #393331;
+            margin-bottom: 4px;
+        }
+
+        .watch-buy-box .wb-sub {
+            color: #887971;
+            font-size: 13px;
+            margin-bottom: 16px;
+        }
+
+        .wb-card {
+            display: flex;
+            gap: 18px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .wb-card img {
+            width: 130px;
+            height: 110px;
+            object-fit: cover;
+            border-radius: 10px;
+            flex-shrink: 0;
+        }
+
+        .wb-info {
+            flex: 1;
+            min-width: 180px;
+        }
+
+        .wb-info h4 {
+            color: #393331;
+            margin-bottom: 4px;
+        }
+
+        .wb-price {
+            color: #b76e79;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .wb-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .wb-btn {
+            display: inline-block;
+            padding: 10px 20px;
+            border-radius: 20px;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .wb-btn.original {
+            background: #b76e79;
+            color: white;
+        }
+
+        .wb-btn.print {
+            background: white;
+            border: 1px solid #b76e79;
+            color: #b76e79;
+        }
+
         footer {
             text-align: center;
             background: #393331;
@@ -185,6 +262,66 @@
             return null;
         }
         return data.signedUrl;
+    }
+
+    async function renderWatchAndBuy(course) {
+        const box = document.getElementById("watchBuyBox");
+        if (!box) return;
+
+        if (!course.linked_artwork_id && !course.linked_digital_product_id) {
+            return; // nothing linked for this course, show nothing
+        }
+
+        let artwork = null;
+        let digitalProduct = null;
+
+        if (course.linked_artwork_id) {
+            const { data } = await supabaseClient
+                .from("artworks")
+                .select("id, name, price, image_url")
+                .eq("id", course.linked_artwork_id)
+                .maybeSingle();
+            artwork = data;
+        }
+
+        if (course.linked_digital_product_id) {
+            const { data } = await supabaseClient
+                .from("digital_products")
+                .select("id, name, price, preview_image_url")
+                .eq("id", course.linked_digital_product_id)
+                .maybeSingle();
+            digitalProduct = data;
+        }
+
+        if (!artwork && !digitalProduct) return;
+
+        const display = artwork || digitalProduct;
+        const image = artwork ? artwork.image_url : digitalProduct.preview_image_url;
+        const name = display.name;
+        const price = artwork ? artwork.price : digitalProduct.price;
+
+        let buttonsHtml = "";
+        if (artwork) {
+            buttonsHtml += `<a class="wb-btn original" href="product.html?id=${artwork.id}">Buy Original</a>`;
+        }
+        if (digitalProduct) {
+            buttonsHtml += `<a class="wb-btn print" href="digital-products.html?highlight=${digitalProduct.id}">Buy Print / Download</a>`;
+        }
+
+        box.innerHTML = `
+            <div class="watch-buy-box">
+                <h3>🎨 Love this style? Own the artwork.</h3>
+                <p class="wb-sub">This painting is from the same artist as this course.</p>
+                <div class="wb-card">
+                    <img src="${image}" alt="${name}">
+                    <div class="wb-info">
+                        <h4>${name}</h4>
+                        <p class="wb-price">₹${Number(price).toLocaleString("en-IN")}${digitalProduct && !artwork ? " (digital print)" : ""}</p>
+                        <div class="wb-actions">${buttonsHtml}</div>
+                    </div>
+                </div>
+            </div>
+        `;
     }
 
     async function init() {
@@ -266,7 +403,10 @@
                 <h3>Lessons</h3>
                 <div id="videoListItems"></div>
             </div>
+            <div id="watchBuyBox"></div>
         `;
+
+        renderWatchAndBuy(course);
 
         const videoPlayer = document.getElementById("videoPlayer");
         const currentVideoTitle = document.getElementById("currentVideoTitle");

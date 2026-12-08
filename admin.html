@@ -612,6 +612,25 @@
                margin-top:10px;border-radius:8px;object-fit:cover;">
           <input type="hidden" id="courseThumbnailUrl">
 
+          <label for="courseLinkedArtwork">
+            Watch &amp; Buy — Linked Original Artwork (optional)
+          </label>
+          <select id="courseLinkedArtwork">
+            <option value="">None</option>
+          </select>
+
+          <label for="courseLinkedDigitalProduct">
+            Watch &amp; Buy — Linked Digital Print (optional)
+          </label>
+          <select id="courseLinkedDigitalProduct">
+            <option value="">None</option>
+          </select>
+          <p class="muted" style="margin-top:6px;font-size:13px;">
+            If you pick an artwork and/or a digital print here, students
+            will see a "Buy Original" / "Buy Print" card below the video
+            when watching this course.
+          </p>
+
           <div class="form-actions">
             <button type="submit" class="save-btn" id="courseSaveBtn">
               Save Course
@@ -1773,6 +1792,12 @@
       courseThumbnailPreview.style.display = "none";
       courseThumbnailPreview.src = "";
       document.getElementById("courseSaveBtn").textContent = "Save Course";
+
+      const artworkSelect = document.getElementById("courseLinkedArtwork");
+      const productSelect =
+        document.getElementById("courseLinkedDigitalProduct");
+      if (artworkSelect) artworkSelect.value = "";
+      if (productSelect) productSelect.value = "";
     }
 
     courseThumbnailFile.addEventListener("change", () => {
@@ -1782,8 +1807,53 @@
       courseThumbnailPreview.style.display = "block";
     });
 
-    addCourseBtn.addEventListener("click", () => {
+    // ----- Watch & Buy: populate the "linked artwork / digital print"
+    // dropdowns in the course form -----
+    let watchAndBuyOptionsLoaded = false;
+
+    async function loadWatchAndBuyOptions() {
+      if (watchAndBuyOptionsLoaded) return;
+
+      const artworkSelect = document.getElementById("courseLinkedArtwork");
+      const productSelect =
+        document.getElementById("courseLinkedDigitalProduct");
+
+      const [{ data: artworks, error: artworksError },
+             { data: products, error: productsError }] = await Promise.all([
+        supabaseClient
+          .from("artworks")
+          .select("id, name")
+          .order("name", { ascending: true }),
+        supabaseClient
+          .from("digital_products")
+          .select("id, name")
+          .order("name", { ascending: true })
+      ]);
+
+      if (!artworksError && artworks) {
+        for (const art of artworks) {
+          const opt = document.createElement("option");
+          opt.value = art.id;
+          opt.textContent = art.name;
+          artworkSelect.appendChild(opt);
+        }
+      }
+
+      if (!productsError && products) {
+        for (const prod of products) {
+          const opt = document.createElement("option");
+          opt.value = prod.id;
+          opt.textContent = prod.name;
+          productSelect.appendChild(opt);
+        }
+      }
+
+      watchAndBuyOptionsLoaded = true;
+    }
+
+    addCourseBtn.addEventListener("click", async () => {
       resetCourseForm();
+      await loadWatchAndBuyOptions();
       courseForm.classList.add("active");
       courseForm.scrollIntoView({ behavior: "smooth" });
     });
@@ -1854,7 +1924,7 @@
         editBtn.className = "edit-btn";
         editBtn.type = "button";
         editBtn.textContent = "Edit";
-        editBtn.addEventListener("click", () => {
+        editBtn.addEventListener("click", async () => {
           document.getElementById("courseId").value = course.id;
           document.getElementById("courseTitle").value = course.title;
           document.getElementById("courseDescription").value =
@@ -1867,6 +1937,12 @@
             courseThumbnailPreview.src = course.thumbnail_url;
             courseThumbnailPreview.style.display = "block";
           }
+
+          await loadWatchAndBuyOptions();
+          document.getElementById("courseLinkedArtwork").value =
+            course.linked_artwork_id || "";
+          document.getElementById("courseLinkedDigitalProduct").value =
+            course.linked_digital_product_id || "";
 
           document.getElementById("courseSaveBtn").textContent =
             "Update Course";
@@ -1951,12 +2027,20 @@
 
         courseFormMessage.textContent = "Saving...";
 
+        const linkedArtworkValue =
+          document.getElementById("courseLinkedArtwork").value;
+        const linkedProductValue =
+          document.getElementById("courseLinkedDigitalProduct").value;
+
         const payload = {
           title: document.getElementById("courseTitle").value.trim(),
           description:
             document.getElementById("courseDescription").value.trim(),
           price: Number(document.getElementById("coursePrice").value),
-          thumbnail_url: thumbnailUrl || null
+          thumbnail_url: thumbnailUrl || null,
+          linked_artwork_id: linkedArtworkValue ? Number(linkedArtworkValue) : null,
+          linked_digital_product_id:
+            linkedProductValue ? Number(linkedProductValue) : null
         };
 
         let error;
