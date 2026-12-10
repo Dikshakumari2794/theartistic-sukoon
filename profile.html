@@ -203,6 +203,11 @@
       <p id="dashboardWelcome">
   Welcome to The Artistic Sukoon! Manage your profile, artwork orders and courses from here.
 </p>
+      <p id="verifiedArtistBadge" style="display:none; background:#b76e79;
+          color:white; border-radius:20px; padding:6px 14px;
+          font-size:13px; font-weight:600; margin-top:10px; width:fit-content;">
+        🎓 Verified Student Artist
+      </p>
     </div>
 
     <div class="dashboard-grid">
@@ -360,6 +365,52 @@ async function loadCourseProgress() {
     console.error("Course progress error:", error);
     courseProgressSummary.textContent =
       "Could not load course progress right now.";
+  }
+}
+
+async function checkVerifiedStudentArtistBadge() {
+  const badge = document.getElementById("verifiedArtistBadge");
+  if (!badge) return;
+
+  try {
+    const { data: { user } } = await supabaseClient.auth.getUser();
+    if (!user) return;
+
+    const { data: enrollments } = await supabaseClient
+      .from("course_enrollments")
+      .select("course_id")
+      .eq("buyer_id", user.id)
+      .eq("status", "Paid");
+
+    if (!enrollments || enrollments.length === 0) return;
+
+    const courseIds = [...new Set(enrollments.map((e) => e.course_id))];
+
+    const { data: allVideos } = await supabaseClient
+      .from("course_videos")
+      .select("id, course_id")
+      .in("course_id", courseIds);
+
+    const { data: progress } = await supabaseClient
+      .from("course_lesson_progress")
+      .select("video_id")
+      .eq("user_id", user.id);
+
+    const completedIds = new Set((progress || []).map((p) => p.video_id));
+
+    const earned = courseIds.some((id) => {
+      const videosForCourse = (allVideos || []).filter(
+        (v) => v.course_id === id
+      );
+      if (videosForCourse.length === 0) return false;
+      return videosForCourse.every((v) => completedIds.has(v.id));
+    });
+
+    if (earned) {
+      badge.style.display = "inline-block";
+    }
+  } catch (error) {
+    console.error("Verified Student Artist badge check error:", error);
   }
 }
 
@@ -608,6 +659,7 @@ dashboardWelcome.textContent = customerName
 
     loadProfile();
     loadCourseProgress();
+    checkVerifiedStudentArtistBadge();
     loadOrderSummary();
     loadRecentOrders();
   </script>
