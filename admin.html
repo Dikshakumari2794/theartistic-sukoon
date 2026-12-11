@@ -1054,6 +1054,233 @@
         statusSection.appendChild(statusMessage);
         card.appendChild(statusSection);
 
+        /* ----- Milestone Escrow Payment controls ----- */
+        const escrowSection = document.createElement("div");
+        escrowSection.style.marginTop = "16px";
+        escrowSection.style.padding = "12px";
+        escrowSection.style.borderTop = "1px solid #ddd";
+        escrowSection.style.background = "#faf6f0";
+        escrowSection.style.borderRadius = "6px";
+
+        const escrowHeading = document.createElement("p");
+        escrowHeading.style.fontWeight = "bold";
+        escrowHeading.style.marginTop = "0";
+        escrowHeading.textContent = "💰 Milestone Payment";
+        escrowSection.appendChild(escrowHeading);
+
+        // --- Quoted price ---
+        const priceRow = document.createElement("div");
+        priceRow.style.display = "flex";
+        priceRow.style.gap = "8px";
+        priceRow.style.flexWrap = "wrap";
+        priceRow.style.alignItems = "center";
+        priceRow.style.marginBottom = "10px";
+
+        const priceLabel = document.createElement("label");
+        priceLabel.textContent = "Quoted Price (₹): ";
+
+        const priceInput = document.createElement("input");
+        priceInput.type = "number";
+        priceInput.min = "0";
+        priceInput.style.padding = "8px";
+        priceInput.style.borderRadius = "6px";
+        priceInput.style.border = "1px solid #ccc";
+        priceInput.style.width = "140px";
+        priceInput.value = order.quoted_price || "";
+
+        const priceSaveBtn = document.createElement("button");
+        priceSaveBtn.type = "button";
+        priceSaveBtn.textContent = "Save Price";
+        priceSaveBtn.style.padding = "8px 14px";
+        priceSaveBtn.style.background = "#b76e79";
+        priceSaveBtn.style.color = "white";
+        priceSaveBtn.style.border = "none";
+        priceSaveBtn.style.borderRadius = "6px";
+        priceSaveBtn.style.cursor = "pointer";
+
+        const priceMessage = document.createElement("span");
+        priceMessage.style.fontSize = "13px";
+
+        priceSaveBtn.addEventListener("click", async () => {
+          const value = Number(priceInput.value);
+          if (!value || value <= 0) {
+            priceMessage.textContent = "Enter a valid price.";
+            return;
+          }
+          priceSaveBtn.disabled = true;
+          priceMessage.textContent = "Saving...";
+
+          const updatePayload = { quoted_price: value };
+          if (!order.payment_status || order.payment_status === "Not Required") {
+            updatePayload.payment_status = "Awaiting Payment";
+          }
+
+          const { error } = await supabaseClient
+            .from("custom_orders")
+            .update(updatePayload)
+            .eq("id", order.id);
+
+          priceSaveBtn.disabled = false;
+
+          if (error) {
+            console.error("Quoted price save error:", error);
+            priceMessage.textContent = "Could not save price.";
+            return;
+          }
+
+          order.quoted_price = value;
+          order.payment_status = updatePayload.payment_status || order.payment_status;
+          paymentStatusText.textContent =
+            "Payment status: " + (order.payment_status || "Not Required");
+          priceMessage.textContent = "Saved!";
+        });
+
+        priceRow.appendChild(priceLabel);
+        priceRow.appendChild(priceInput);
+        priceRow.appendChild(priceSaveBtn);
+        priceRow.appendChild(priceMessage);
+        escrowSection.appendChild(priceRow);
+
+        const paymentStatusText = document.createElement("p");
+        paymentStatusText.style.fontSize = "13px";
+        paymentStatusText.style.margin = "0 0 10px";
+        paymentStatusText.textContent =
+          "Payment status: " + (order.payment_status || "Not Required");
+        escrowSection.appendChild(paymentStatusText);
+
+        // --- Sketch milestone (50%) ---
+        const sketchRow = document.createElement("div");
+        sketchRow.style.marginBottom = "10px";
+
+        const sketchLabel = document.createElement("label");
+        sketchLabel.textContent = "Upload Sketch (50% milestone): ";
+        sketchLabel.style.display = "block";
+        sketchLabel.style.marginBottom = "6px";
+
+        const sketchInput = document.createElement("input");
+        sketchInput.type = "file";
+        sketchInput.accept = "image/*";
+
+        const sketchBtn = document.createElement("button");
+        sketchBtn.type = "button";
+        sketchBtn.textContent = order.sketch_image_path
+          ? "Replace Sketch"
+          : "Upload Sketch";
+        sketchBtn.style.padding = "8px 14px";
+        sketchBtn.style.marginLeft = "8px";
+        sketchBtn.style.background = "#6b4f3a";
+        sketchBtn.style.color = "white";
+        sketchBtn.style.border = "none";
+        sketchBtn.style.borderRadius = "6px";
+        sketchBtn.style.cursor = "pointer";
+
+        const sketchMessage = document.createElement("span");
+        sketchMessage.style.fontSize = "13px";
+        sketchMessage.style.marginLeft = "8px";
+        sketchMessage.textContent = order.sketch_image_path
+          ? "Sketch already uploaded."
+          : "";
+
+        sketchBtn.addEventListener("click", async () => {
+          const file = sketchInput.files[0];
+          if (!file) {
+            sketchMessage.textContent = "Choose an image first.";
+            return;
+          }
+          sketchBtn.disabled = true;
+          sketchMessage.textContent = "Uploading...";
+
+          const filePath = `order-${order.id}-${Date.now()}-${file.name}`;
+
+          const { error: uploadError } = await supabaseClient.storage
+            .from("custom-order-sketches")
+            .upload(filePath, file, { upsert: true });
+
+          if (uploadError) {
+            console.error("Sketch upload error:", uploadError);
+            sketchMessage.textContent = "Upload failed.";
+            sketchBtn.disabled = false;
+            return;
+          }
+
+          const { error: updateError } = await supabaseClient
+            .from("custom_orders")
+            .update({
+              sketch_image_path: filePath,
+              sketch_submitted_at: new Date().toISOString()
+            })
+            .eq("id", order.id);
+
+          sketchBtn.disabled = false;
+
+          if (updateError) {
+            console.error("Sketch save error:", updateError);
+            sketchMessage.textContent = "Could not save sketch.";
+            return;
+          }
+
+          order.sketch_image_path = filePath;
+          sketchBtn.textContent = "Replace Sketch";
+          sketchMessage.textContent = "Sketch uploaded — buyer will now see it!";
+        });
+
+        sketchRow.appendChild(sketchLabel);
+        sketchRow.appendChild(sketchInput);
+        sketchRow.appendChild(sketchBtn);
+        sketchRow.appendChild(sketchMessage);
+        escrowSection.appendChild(sketchRow);
+
+        // --- Dispatch milestone (100%) ---
+        const dispatchRow = document.createElement("div");
+
+        const dispatchBtn = document.createElement("button");
+        dispatchBtn.type = "button";
+        dispatchBtn.textContent = order.dispatched_at
+          ? "✅ Marked Dispatched"
+          : "Mark as Dispatched";
+        dispatchBtn.disabled = !!order.dispatched_at;
+        dispatchBtn.style.padding = "8px 14px";
+        dispatchBtn.style.background = order.dispatched_at ? "#9c9c9c" : "#0d7a4f";
+        dispatchBtn.style.color = "white";
+        dispatchBtn.style.border = "none";
+        dispatchBtn.style.borderRadius = "6px";
+        dispatchBtn.style.cursor = order.dispatched_at
+          ? "not-allowed"
+          : "pointer";
+
+        const dispatchMessage = document.createElement("span");
+        dispatchMessage.style.fontSize = "13px";
+        dispatchMessage.style.marginLeft = "8px";
+
+        dispatchBtn.addEventListener("click", async () => {
+          dispatchBtn.disabled = true;
+          dispatchMessage.textContent = "Saving...";
+
+          const { error } = await supabaseClient
+            .from("custom_orders")
+            .update({ dispatched_at: new Date().toISOString() })
+            .eq("id", order.id);
+
+          if (error) {
+            console.error("Dispatch save error:", error);
+            dispatchMessage.textContent = "Could not save.";
+            dispatchBtn.disabled = false;
+            return;
+          }
+
+          order.dispatched_at = new Date().toISOString();
+          dispatchBtn.textContent = "✅ Marked Dispatched";
+          dispatchBtn.style.background = "#9c9c9c";
+          dispatchBtn.style.cursor = "not-allowed";
+          dispatchMessage.textContent = "Final artwork marked dispatched!";
+        });
+
+        dispatchRow.appendChild(dispatchBtn);
+        dispatchRow.appendChild(dispatchMessage);
+        escrowSection.appendChild(dispatchRow);
+
+        card.appendChild(escrowSection);
+
         ordersContainer.appendChild(card);
       }
     }

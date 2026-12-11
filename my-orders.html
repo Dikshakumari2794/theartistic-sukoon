@@ -118,6 +118,66 @@
             cursor: not-allowed;
         }
 
+        .milestones {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px dashed #e7e1d8;
+        }
+
+        .milestones .trust-note {
+            font-size: 12.5px;
+            color: #887971;
+            margin-bottom: 10px;
+        }
+
+        .milestone-step {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .milestone-dot {
+            width: 22px;
+            height: 22px;
+            min-width: 22px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            color: white;
+            background: #cfc4b7;
+        }
+
+        .milestone-dot.done { background: #087f6c; }
+        .milestone-dot.pending { background: #cfc4b7; }
+
+        button.pay-btn {
+            margin-top: 6px;
+            padding: 10px 18px;
+            background: #b76e79;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        button.pay-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        img.sketch-preview {
+            width: 100%;
+            max-width: 280px;
+            border-radius: 10px;
+            display: block;
+            margin-top: 6px;
+        }
+
         a.watch-course-btn {
             display: inline-block;
             margin-top: 10px;
@@ -162,11 +222,17 @@
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 
     <script>
+        const SUPABASE_URL = "https://lggdeyewxrqpzgqemrmr.supabase.co";
+        const SUPABASE_ANON_KEY = "sb_publishable_etpSTvH7sSkyGPd1qQqbbQ_WvSlvNSr";
+        const SUPABASE_FUNCTIONS_URL = SUPABASE_URL + "/functions/v1";
+        const RAZORPAY_KEY_ID = "rzp_live_U2NvNbqwOiSnoS";
+
         const supabaseClient = window.supabase.createClient(
-            "https://lggdeyewxrqpzgqemrmr.supabase.co",
-            "sb_publishable_etpSTvH7sSkyGPd1qQqbbQ_WvSlvNSr"
+            SUPABASE_URL,
+            SUPABASE_ANON_KEY
         );
 
         async function loadCustomOrders(user) {
@@ -185,7 +251,11 @@
                     preferred_delivery_date,
                     reference_image_path,
                     created_at,
-                    status
+                    status,
+                    quoted_price,
+                    payment_status,
+                    sketch_image_path,
+                    dispatched_at
                 `)
                 .eq("email", user.email)
                 .order("created_at", { ascending: false });
@@ -265,7 +335,199 @@
                     }
                 }
 
+                if (order.quoted_price) {
+                    await renderMilestones(card, order, user);
+                }
+
                 ordersContainer.appendChild(card);
+            }
+        }
+
+        async function renderMilestones(card, order, user) {
+            const wrap = document.createElement("div");
+            wrap.className = "milestones";
+
+            const trustNote = document.createElement("p");
+            trustNote.className = "trust-note";
+            trustNote.textContent =
+                "Your payment stays safely with The Artistic Sukoon and is " +
+                "confirmed in stages as your artwork progresses.";
+            wrap.appendChild(trustNote);
+
+            function addStep(done, label, extraNode) {
+                const step = document.createElement("div");
+                step.className = "milestone-step";
+
+                const dot = document.createElement("span");
+                dot.className = "milestone-dot " + (done ? "done" : "pending");
+                dot.textContent = done ? "✓" : "…";
+
+                const text = document.createElement("div");
+                text.textContent = label;
+                if (extraNode) text.appendChild(extraNode);
+
+                step.appendChild(dot);
+                step.appendChild(text);
+                wrap.appendChild(step);
+            }
+
+            addStep(
+                true,
+                "Price quoted: ₹" + Number(order.quoted_price).toLocaleString("en-IN")
+            );
+
+            if (order.payment_status === "Paid") {
+                addStep(true, "Payment received — order confirmed");
+            } else {
+                const payBtn = document.createElement("button");
+                payBtn.className = "pay-btn";
+                payBtn.type = "button";
+                payBtn.textContent =
+                    "Pay ₹" + Number(order.quoted_price).toLocaleString("en-IN") +
+                    " to confirm order";
+                payBtn.addEventListener("click", () =>
+                    payForCustomOrder(order, user, payBtn)
+                );
+
+                const br = document.createElement("br");
+                const holder = document.createElement("span");
+                holder.appendChild(br);
+                holder.appendChild(payBtn);
+
+                addStep(false, "Awaiting payment", holder);
+            }
+
+            if (order.payment_status === "Paid") {
+                if (order.sketch_image_path) {
+                    const img = document.createElement("img");
+                    img.className = "sketch-preview";
+                    img.alt = "Artist's sketch";
+
+                    const { data: signedData } = await supabaseClient.storage
+                        .from("custom-order-sketches")
+                        .createSignedUrl(order.sketch_image_path, 600);
+
+                    if (signedData) img.src = signedData.signedUrl;
+
+                    const holder = document.createElement("span");
+                    holder.appendChild(document.createElement("br"));
+                    holder.appendChild(img);
+                    addStep(true, "Sketch shared — 50% milestone reached", holder);
+                } else {
+                    addStep(false, "Sketch milestone (50%) — in progress");
+                }
+
+                if (order.dispatched_at) {
+                    addStep(true, "Final artwork dispatched — 100% complete");
+                } else {
+                    addStep(false, "Final dispatch (100%) — pending");
+                }
+            }
+
+            card.appendChild(wrap);
+        }
+
+        async function payForCustomOrder(order, user, button) {
+            button.disabled = true;
+            button.textContent = "Starting payment...";
+
+            try {
+                const { data: sessionData } = await supabaseClient.auth.getSession();
+
+                const createResponse = await fetch(
+                    `${SUPABASE_FUNCTIONS_URL}/create-razorpay-order`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            Authorization: `Bearer ${sessionData.session.access_token}`,
+                            apikey: SUPABASE_ANON_KEY
+                        },
+                        body: JSON.stringify({
+                            amount: order.quoted_price,
+                            receipt: "custom_order_" + order.id
+                        })
+                    }
+                );
+
+                const razorpayOrder = await createResponse.json();
+                if (!razorpayOrder.success) {
+                    throw new Error(razorpayOrder.error || "Could not start payment.");
+                }
+
+                button.textContent = "Opening payment...";
+
+                const rzp = new Razorpay({
+                    key: RAZORPAY_KEY_ID,
+                    amount: razorpayOrder.amount,
+                    currency: razorpayOrder.currency,
+                    order_id: razorpayOrder.order_id,
+                    name: "The Artistic Sukoon",
+                    description: "Custom Order #" + order.id,
+                    prefill: { email: user.email },
+                    theme: { color: "#b76e79" },
+                    handler: async function (response) {
+                        button.textContent = "Verifying payment...";
+
+                        try {
+                            const verifyResponse = await fetch(
+                                `${SUPABASE_FUNCTIONS_URL}/verify-custom-order-payment`,
+                                {
+                                    method: "POST",
+                                    headers: {
+                                        "Content-Type": "application/json",
+                                        Authorization: `Bearer ${sessionData.session.access_token}`,
+                                        apikey: SUPABASE_ANON_KEY
+                                    },
+                                    body: JSON.stringify({
+                                        razorpay_order_id: response.razorpay_order_id,
+                                        razorpay_payment_id: response.razorpay_payment_id,
+                                        razorpay_signature: response.razorpay_signature,
+                                        order_id: order.id
+                                    })
+                                }
+                            );
+
+                            const verifyResult = await verifyResponse.json();
+                            if (!verifyResult.success) {
+                                throw new Error(
+                                    verifyResult.error || "Payment verification failed."
+                                );
+                            }
+
+                            alert("Payment successful! Your order is now confirmed.");
+                            window.location.reload();
+                        } catch (verifyError) {
+                            console.error("Verification error:", verifyError);
+                            alert(
+                                "Payment was received but could not be verified " +
+                                "automatically. Please contact us with your Order ID: " +
+                                order.id
+                            );
+                            button.disabled = false;
+                            button.textContent =
+                                "Pay ₹" + Number(order.quoted_price).toLocaleString("en-IN") +
+                                " to confirm order";
+                        }
+                    },
+                    modal: {
+                        ondismiss: function () {
+                            button.disabled = false;
+                            button.textContent =
+                                "Pay ₹" + Number(order.quoted_price).toLocaleString("en-IN") +
+                                " to confirm order";
+                        }
+                    }
+                });
+
+                rzp.open();
+            } catch (error) {
+                console.error("Custom order payment error:", error);
+                alert("Could not start payment: " + error.message);
+                button.disabled = false;
+                button.textContent =
+                    "Pay ₹" + Number(order.quoted_price).toLocaleString("en-IN") +
+                    " to confirm order";
             }
         }
 
