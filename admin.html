@@ -693,9 +693,13 @@
   </div>
 
   <script>
+    const SUPABASE_URL = "https://lggdeyewxrqpzgqemrmr.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_etpSTvH7sSkyGPd1qQqbbQ_WvSlvNSr";
+    const SUPABASE_FUNCTIONS_URL = SUPABASE_URL + "/functions/v1";
+
     const supabaseClient = window.supabase.createClient(
-      "https://lggdeyewxrqpzgqemrmr.supabase.co",
-      "sb_publishable_etpSTvH7sSkyGPd1qQqbbQ_WvSlvNSr"
+      SUPABASE_URL,
+      SUPABASE_ANON_KEY
     );
 
     const message = document.getElementById("message");
@@ -1707,6 +1711,168 @@
         statusSection.appendChild(saveButton);
         statusSection.appendChild(statusMessage);
         card.appendChild(statusSection);
+
+        /* ---------- Courier Pickup (Shiprocket) ---------- */
+        const courierSection = document.createElement("div");
+        courierSection.style.marginTop = "16px";
+        courierSection.style.padding = "12px";
+        courierSection.style.borderTop = "1px solid #ddd";
+        courierSection.style.background = "#f5f8f6";
+
+        const courierHeading = document.createElement("p");
+        courierHeading.style.fontWeight = "bold";
+        courierHeading.style.marginBottom = "8px";
+        courierHeading.textContent = "Courier Pickup";
+        courierSection.appendChild(courierHeading);
+
+        const courierStatusLine = document.createElement("p");
+        courierStatusLine.style.marginBottom = "8px";
+        courierStatusLine.textContent =
+          "Status: " + (order.courier_status || "Not Booked");
+        courierSection.appendChild(courierStatusLine);
+
+        if (order.shiprocket_order_id) {
+          const srLine = document.createElement("p");
+          srLine.className = "muted";
+          srLine.style.fontSize = "13px";
+          srLine.textContent =
+            "Shiprocket Order ID: " + order.shiprocket_order_id +
+            " — open your Shiprocket dashboard to pick a courier " +
+            "and schedule the pickup/AWB.";
+          courierSection.appendChild(srLine);
+        }
+
+        if (
+          order.status === "Payment Verified" &&
+          (!order.courier_status || order.courier_status === "Not Booked")
+        ) {
+          const pincodeGuess =
+            (order.address && order.address.match(/\b\d{6}\b/)) || [];
+
+          const pincodeInput = document.createElement("input");
+          pincodeInput.type = "text";
+          pincodeInput.placeholder = "Pincode";
+          pincodeInput.value = pincodeGuess[0] || "";
+          pincodeInput.style.padding = "8px";
+          pincodeInput.style.margin = "4px 4px 4px 0";
+          pincodeInput.style.borderRadius = "6px";
+          pincodeInput.style.border = "1px solid #ccc";
+          pincodeInput.style.width = "110px";
+
+          const cityInput = document.createElement("input");
+          cityInput.type = "text";
+          cityInput.placeholder = "City";
+          cityInput.style.padding = "8px";
+          cityInput.style.margin = "4px 4px 4px 0";
+          cityInput.style.borderRadius = "6px";
+          cityInput.style.border = "1px solid #ccc";
+          cityInput.style.width = "140px";
+
+          const stateInput = document.createElement("input");
+          stateInput.type = "text";
+          stateInput.placeholder = "State";
+          stateInput.style.padding = "8px";
+          stateInput.style.margin = "4px 4px 4px 0";
+          stateInput.style.borderRadius = "6px";
+          stateInput.style.border = "1px solid #ccc";
+          stateInput.style.width = "140px";
+
+          const bookButton = document.createElement("button");
+          bookButton.type = "button";
+          bookButton.textContent = "Book Pickup with Shiprocket";
+          bookButton.style.padding = "9px 14px";
+          bookButton.style.background = "#2f6f4f";
+          bookButton.style.color = "white";
+          bookButton.style.border = "none";
+          bookButton.style.borderRadius = "6px";
+          bookButton.style.cursor = "pointer";
+
+          const courierMessage = document.createElement("p");
+          courierMessage.style.marginTop = "8px";
+
+          bookButton.addEventListener("click", async () => {
+            const pincode = pincodeInput.value.trim();
+            const city = cityInput.value.trim();
+            const state = stateInput.value.trim();
+
+            if (!pincode || !city || !state) {
+              courierMessage.style.color = "red";
+              courierMessage.textContent =
+                "Pincode, City aur State teeno bharna zaroori hai.";
+              return;
+            }
+
+            bookButton.disabled = true;
+            courierMessage.style.color = "black";
+            courierMessage.textContent = "Booking with Shiprocket...";
+
+            try {
+              const { data: sessionData } =
+                await supabaseClient.auth.getSession();
+              const accessToken = sessionData?.session?.access_token;
+
+              const response = await fetch(
+                SUPABASE_FUNCTIONS_URL + "/book-courier-pickup",
+                {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: "Bearer " + accessToken,
+                    apikey: SUPABASE_ANON_KEY,
+                  },
+                  body: JSON.stringify({
+                    order_id: order.id,
+                    pincode,
+                    city,
+                    state,
+                  }),
+                }
+              );
+
+              const result = await response.json();
+
+              if (!result.success) {
+                throw new Error(result.error || "Booking failed.");
+              }
+
+              courierMessage.style.color = "green";
+              courierMessage.textContent =
+                "Order created in Shiprocket! Ab Shiprocket dashboard " +
+                "mein jaakar courier choose karke pickup schedule karein.";
+
+              order.courier_status = result.courier_status;
+              order.shiprocket_order_id = result.shiprocket_order_id;
+
+              setTimeout(() => loadProductOrders(), 1200);
+            } catch (error) {
+              console.error("Courier booking error:", error);
+              courierMessage.style.color = "red";
+              courierMessage.textContent =
+                "Could not book: " + error.message;
+            } finally {
+              bookButton.disabled = false;
+            }
+          });
+
+          courierSection.appendChild(pincodeInput);
+          courierSection.appendChild(cityInput);
+          courierSection.appendChild(stateInput);
+          courierSection.appendChild(document.createElement("br"));
+          courierSection.appendChild(bookButton);
+          courierSection.appendChild(courierMessage);
+        } else if (
+          !order.courier_status ||
+          order.courier_status === "Not Booked"
+        ) {
+          const note = document.createElement("p");
+          note.className = "muted";
+          note.style.fontSize = "13px";
+          note.textContent =
+            "Payment verify hone ke baad hi courier pickup book ki ja sakti hai.";
+          courierSection.appendChild(note);
+        }
+
+        card.appendChild(courierSection);
 
         productOrdersContainer.appendChild(card);
       }

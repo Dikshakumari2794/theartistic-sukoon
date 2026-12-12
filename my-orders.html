@@ -583,6 +583,26 @@
                 status.textContent = "Status: " + (order.status || "Payment Pending");
                 card.appendChild(status);
 
+                if (order.courier_status && order.courier_status !== "Not Booked") {
+                    const courierLine = document.createElement("p");
+                    courierLine.className = "muted";
+                    let courierText = "Shipping: " + order.courier_status;
+                    if (order.awb_code) {
+                        courierText += " (AWB: " + order.awb_code + ")";
+                    }
+                    courierLine.textContent = courierText;
+                    card.appendChild(courierLine);
+
+                    if (order.tracking_url) {
+                        const trackLink = document.createElement("a");
+                        trackLink.href = order.tracking_url;
+                        trackLink.target = "_blank";
+                        trackLink.rel = "noopener";
+                        trackLink.textContent = "Track Shipment";
+                        card.appendChild(trackLink);
+                    }
+                }
+
                 if (order.payment_screenshot_path) {
                     const viewBtn = document.createElement("button");
                     viewBtn.type = "button";
