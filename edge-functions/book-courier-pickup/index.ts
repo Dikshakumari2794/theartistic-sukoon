@@ -81,16 +81,10 @@ Deno.serve(async (req) => {
     if (adminError) {
       console.error("admin_users lookup error:", adminError);
     }
-    console.log("checking admin for user.id =", user.id, "found:", adminRow);
 
     if (!adminRow) {
       return jsonResponse(
-        {
-          success: false,
-          error: "Only an admin can book a courier pickup",
-          debug_user_id: user.id,
-          debug_lookup_error: adminError?.message || null,
-        },
+        { success: false, error: "Only an admin can book a courier pickup" },
         403
       );
     }
