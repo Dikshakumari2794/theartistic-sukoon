@@ -1832,7 +1832,14 @@
               const result = await response.json();
 
               if (!result.success) {
-                throw new Error(result.error || "Booking failed.");
+                let errorText = result.error || "Booking failed.";
+                if (result.debug_user_id) {
+                  errorText += " (debug_user_id: " + result.debug_user_id + ")";
+                }
+                if (result.debug_lookup_error) {
+                  errorText += " (debug_lookup_error: " + result.debug_lookup_error + ")";
+                }
+                throw new Error(errorText);
               }
 
               courierMessage.style.color = "green";
