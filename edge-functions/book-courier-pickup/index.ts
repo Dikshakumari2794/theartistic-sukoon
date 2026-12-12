@@ -72,15 +72,25 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { data: adminRow } = await supabaseAdmin
+    const { data: adminRow, error: adminError } = await supabaseAdmin
       .from("admin_users")
       .select("user_id")
       .eq("user_id", user.id)
       .maybeSingle();
 
+    if (adminError) {
+      console.error("admin_users lookup error:", adminError);
+    }
+    console.log("checking admin for user.id =", user.id, "found:", adminRow);
+
     if (!adminRow) {
       return jsonResponse(
-        { success: false, error: "Only an admin can book a courier pickup" },
+        {
+          success: false,
+          error: "Only an admin can book a courier pickup",
+          debug_user_id: user.id,
+          debug_lookup_error: adminError?.message || null,
+        },
         403
       );
     }
