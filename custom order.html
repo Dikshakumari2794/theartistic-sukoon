@@ -120,6 +120,26 @@
             border-color: #b88968;
         }
 
+        .phone-row {
+            display: flex;
+        }
+
+        .phone-prefix {
+            display: flex;
+            align-items: center;
+            padding: 0 12px;
+            border: 1px solid #d8c9bd;
+            border-right: none;
+            border-radius: 7px 0 0 7px;
+            background: #f3e9df;
+            font-weight: bold;
+            color: #555;
+        }
+
+        .phone-row input {
+            border-radius: 0 7px 7px 0 !important;
+        }
+
         textarea {
             min-height: 110px;
             resize: vertical;
@@ -250,12 +270,18 @@
                 <div class="form-row">
                     <div class="form-group">
                         <label for="phone">Phone Number</label>
-                        <input
-                            type="tel"
-                            id="phone"
-                            name="phone"
-                            placeholder="Enter phone number"
-                        >
+                        <div class="phone-row">
+                            <span class="phone-prefix">+91</span>
+                            <input
+                                type="tel"
+                                id="phone"
+                                name="phone"
+                                placeholder="10-digit mobile number"
+                                inputmode="numeric"
+                                maxlength="10"
+                                pattern="[0-9]{10}"
+                            >
+                        </div>
                     </div>
 
                     <div class="form-group">
@@ -380,13 +406,26 @@ const localToday = [
 
 dateInput.min = localToday;
 
+const phoneField = document.getElementById("phone");
+phoneField.addEventListener("input", function() {
+  phoneField.value = phoneField.value.replace(/\D/g, "").slice(0, 10);
+});
+
 form.addEventListener("submit", async function (event) {
   event.preventDefault();
 
   const submitButton = form.querySelector('button[type="submit"]');
   const name = document.getElementById("name").value.trim();
   const email = document.getElementById("email").value.trim();
-  const phone = document.getElementById("phone").value.trim();
+  const phoneDigits = phoneField.value.trim();
+
+  if (phoneDigits && !/^[0-9]{10}$/.test(phoneDigits)) {
+    message.textContent = "Please enter a valid 10-digit phone number.";
+    phoneField.focus();
+    return;
+  }
+
+  const phone = phoneDigits ? "+91" + phoneDigits : "";
   const artType = document.getElementById("artType").value;
   const size = document.getElementById("size").value;
   const budget = document.getElementById("budget").value;

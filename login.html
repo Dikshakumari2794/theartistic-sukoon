@@ -112,6 +112,69 @@
             line-height: 1.5;
         }
 
+        .login-tabs {
+            display: flex;
+            margin-top: 6px;
+            border: 1px solid #ddd;
+            border-radius: 25px;
+            overflow: hidden;
+        }
+
+        .login-tabs button {
+            flex: 1;
+            margin-top: 0;
+            padding: 10px;
+            border-radius: 0;
+            background: white;
+            color: #b76e79;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .login-tabs button.active {
+            background: #b76e79;
+            color: white;
+        }
+
+        .login-tabs button:hover {
+            background: #f3dde0;
+        }
+
+        .login-tabs button.active:hover {
+            background: #96515d;
+        }
+
+        .phone-row {
+            display: flex;
+        }
+
+        .phone-prefix {
+            display: flex;
+            align-items: center;
+            padding: 0 12px;
+            border: 1px solid #ddd;
+            border-right: none;
+            border-radius: 8px 0 0 8px;
+            background: #f3f0ef;
+            font-weight: bold;
+            color: #555;
+        }
+
+        .phone-row input {
+            border-radius: 0 8px 8px 0 !important;
+        }
+
+        .forgot-link {
+            display: block;
+            text-align: right;
+            margin-top: 8px;
+            font-size: 14px;
+        }
+
+        .forgot-link a {
+            color: #b76e79;
+        }
+
         footer {
             text-align: center;
             background: #393331;
@@ -132,14 +195,35 @@
         <h1>Welcome Back!</h1>
         <p class="intro">Login to your artistic world.</p>
 
+        <div class="login-tabs">
+            <button type="button" id="tabEmail" class="active">Email</button>
+            <button type="button" id="tabPhone">Phone Number</button>
+        </div>
+
         <form id="loginForm">
-            <label for="email">Email Address</label>
-            <input type="email" id="email" name="email"
-                   placeholder="Enter your email" required>
+            <div id="emailField">
+                <label for="email">Email Address</label>
+                <input type="email" id="email" name="email"
+                       placeholder="Enter your email">
+            </div>
+
+            <div id="phoneField" style="display:none;">
+                <label for="phone">Phone Number</label>
+                <div class="phone-row">
+                    <span class="phone-prefix">+91</span>
+                    <input type="tel" id="phone" name="phone"
+                           placeholder="10-digit mobile number"
+                           inputmode="numeric" maxlength="10"
+                           pattern="[0-9]{10}">
+                </div>
+            </div>
 
             <label for="password">Password</label>
             <input type="password" id="password" name="password"
                    placeholder="Enter your password" required>
+            <span class="forgot-link">
+                <a href="forgot-password.html">Forgot password?</a>
+            </span>
 
             <button type="submit">Login</button>
 
@@ -164,21 +248,117 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <script>
+  const SUPABASE_URL = "https://lggdeyewxrqpzgqemrmr.supabase.co";
+  const SUPABASE_FUNCTIONS_URL =
+    "https://lggdeyewxrqpzgqemrmr.supabase.co/functions/v1";
+
   const supabaseClient = window.supabase.createClient(
-    "https://lggdeyewxrqpzgqemrmr.supabase.co",
+    SUPABASE_URL,
     "sb_publishable_etpSTvH7sSkyGPd1qQqbbQ_WvSlvNSr"
   );
 
   const loginForm = document.getElementById("loginForm");
   const message = document.getElementById("message");
+  const tabEmail = document.getElementById("tabEmail");
+  const tabPhone = document.getElementById("tabPhone");
+  const emailField = document.getElementById("emailField");
+  const phoneField = document.getElementById("phoneField");
+  const emailInput = document.getElementById("email");
+  const phoneInput = document.getElementById("phone");
+
+  let loginMode = "email";
+
+  function setMode(mode) {
+    loginMode = mode;
+    const usingPhone = mode === "phone";
+
+    phoneField.style.display = usingPhone ? "block" : "none";
+    emailField.style.display = usingPhone ? "none" : "block";
+
+    tabPhone.classList.toggle("active", usingPhone);
+    tabEmail.classList.toggle("active", !usingPhone);
+
+    emailInput.required = !usingPhone;
+    phoneInput.required = usingPhone;
+
+    message.textContent = "";
+  }
+
+  tabEmail.addEventListener("click", () => setMode("email"));
+  tabPhone.addEventListener("click", () => setMode("phone"));
+
+  phoneInput.addEventListener("input", () => {
+    phoneInput.value = phoneInput.value.replace(/\D/g, "").slice(0, 10);
+  });
+
+  // Saves the full name/phone that were collected at signup time
+  // into the profiles table, in case the account's email had to be
+  // confirmed first and they weren't saved there yet.
+  async function syncProfileFromMetadata(user) {
+    try {
+      const { data: profile } = await supabaseClient
+        .from("profiles")
+        .select("phone")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (profile && profile.phone) {
+        return;
+      }
+
+      const meta = user.user_metadata || {};
+      if (!meta.phone && !meta.full_name) {
+        return;
+      }
+
+      await supabaseClient.from("profiles").upsert({
+        id: user.id,
+        full_name: meta.full_name || null,
+        phone: meta.phone || null,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "id" });
+    } catch (syncError) {
+      console.error("profile sync skipped:", syncError);
+    }
+  }
 
   loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
 
     message.textContent = "Logging in...";
 
-    const email = document.getElementById("email").value.trim();
     const password = document.getElementById("password").value;
+    let email = emailInput.value.trim();
+
+    if (loginMode === "phone") {
+      const phoneDigits = phoneInput.value.trim();
+
+      if (!/^[0-9]{10}$/.test(phoneDigits)) {
+        message.textContent = "Please enter a valid 10-digit phone number.";
+        return;
+      }
+
+      try {
+        const response = await fetch(
+          `${SUPABASE_FUNCTIONS_URL}/login-with-phone`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ phone: "+91" + phoneDigits })
+          }
+        );
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.error || "Could not find that phone number.");
+        }
+
+        email = result.email;
+      } catch (lookupError) {
+        message.textContent = lookupError.message;
+        return;
+      }
+    }
 
     const { error } = await supabaseClient.auth.signInWithPassword({
       email,
@@ -190,22 +370,25 @@
       return;
     }
 
+    const { data: userData } = await supabaseClient.auth.getUser();
+    await syncProfileFromMetadata(userData.user);
+
     const { data: admin, error: adminError } = await supabaseClient
-  .from("admin_users")
-  .select("user_id")
-  .eq("user_id", (await supabaseClient.auth.getUser()).data.user.id)
-  .maybeSingle();
+      .from("admin_users")
+      .select("user_id")
+      .eq("user_id", userData.user.id)
+      .maybeSingle();
 
-if (adminError) {
-  message.textContent = "Login successful, but role check failed.";
-  return;
-}
+    if (adminError) {
+      message.textContent = "Login successful, but role check failed.";
+      return;
+    }
 
-if (admin) {
-  window.location.href = "admin.html";
-} else {
-  window.location.href = "index.html";
-}
+    if (admin) {
+      window.location.href = "admin.html";
+    } else {
+      window.location.href = "index.html";
+    }
   });
 </script>
 

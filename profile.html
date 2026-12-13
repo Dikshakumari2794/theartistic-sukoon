@@ -77,6 +77,26 @@
       background: #f5f1ed;
     }
 
+    .phone-row {
+      display: flex;
+    }
+
+    .phone-prefix {
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      border: 1px solid #d8cec5;
+      border-right: none;
+      border-radius: 7px 0 0 7px;
+      background: #f5f1ed;
+      font-weight: bold;
+      color: #555;
+    }
+
+    .phone-row input {
+      border-radius: 0 7px 7px 0 !important;
+    }
+
     button {
       border: none;
       border-radius: 7px;
@@ -298,13 +318,18 @@
       >
 
       <label for="phone">Phone Number</label>
-      <input
-        type="tel"
-        id="phone"
-        maxlength="20"
-        autocomplete="tel"
-        placeholder="Enter your phone number"
-      >
+      <div class="phone-row">
+        <span class="phone-prefix">+91</span>
+        <input
+          type="tel"
+          id="phone"
+          maxlength="10"
+          inputmode="numeric"
+          pattern="[0-9]{10}"
+          autocomplete="tel"
+          placeholder="10-digit mobile number"
+        >
+      </div>
 
       <button id="saveButton" type="submit">
         Save Profile
@@ -327,6 +352,17 @@
     const emailInput = document.getElementById("email");
     const phoneInput = document.getElementById("phone");
     const message = document.getElementById("message");
+
+    phoneInput.addEventListener("input", function() {
+      phoneInput.value = phoneInput.value.replace(/\D/g, "").slice(0, 10);
+    });
+
+    // Older saved numbers may be in a different format (with or without
+    // +91, spaces, dashes, etc). Pull out just the last 10 digits to show.
+    function lastTenDigits(raw) {
+      const digits = (raw || "").replace(/\D/g, "");
+      return digits.slice(-10);
+    }
     const saveButton = document.getElementById("saveButton");
     const dashboardWelcome = document.getElementById("dashboardWelcome");
     const courseProgressSummary = document.getElementById("courseProgressSummary");
@@ -575,7 +611,7 @@ async function loadRecentOrders() {
 
         if (profile) {
   fullNameInput.value = profile.full_name || "";
-  phoneInput.value = profile.phone || "";
+  phoneInput.value = lastTenDigits(profile.phone);
 }
 
 const customerName = profile?.full_name?.trim();
@@ -602,13 +638,21 @@ dashboardWelcome.textContent = customerName
       }
 
       const fullName = fullNameInput.value.trim();
-      const phone = phoneInput.value.trim();
+      const phoneDigits = phoneInput.value.trim();
 
       if (!fullName) {
         message.textContent = "Please enter your full name.";
         fullNameInput.focus();
         return;
       }
+
+      if (phoneDigits && !/^[0-9]{10}$/.test(phoneDigits)) {
+        message.textContent = "Please enter a valid 10-digit phone number.";
+        phoneInput.focus();
+        return;
+      }
+
+      const phone = phoneDigits ? "+91" + phoneDigits : "";
 
       saveButton.disabled = true;
       message.textContent = "Saving profile...";
@@ -638,8 +682,13 @@ dashboardWelcome.textContent = customerName
         message.textContent = "Profile saved successfully!";
       } catch (error) {
         console.error(error);
+        let text = error.message;
+        if (text && text.toLowerCase().includes("duplicate")) {
+          text = "This phone number is already registered with another " +
+            "account. Please use a different number.";
+        }
         message.textContent =
-          "Could not save profile: " + error.message;
+          "Could not save profile: " + text;
       } finally {
         saveButton.disabled = false;
       }

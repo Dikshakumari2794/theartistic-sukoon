@@ -152,6 +152,26 @@
             resize: vertical;
         }
 
+        .phone-row {
+            display: flex;
+        }
+
+        .phone-prefix {
+            display: flex;
+            align-items: center;
+            padding: 0 12px;
+            border: 1px solid #d8c9bd;
+            border-right: none;
+            border-radius: 7px 0 0 7px;
+            background: #fff3e9;
+            font-weight: bold;
+            color: #555;
+        }
+
+        .phone-row input {
+            border-radius: 0 7px 7px 0 !important;
+        }
+
         #checkoutMessage {
             margin-top: 16px;
             line-height: 1.5;
@@ -218,7 +238,13 @@
                     <input type="text" id="buyerName" required>
 
                     <label for="buyerPhone">Phone Number *</label>
-                    <input type="tel" id="buyerPhone" required>
+                    <div class="phone-row">
+                        <span class="phone-prefix">+91</span>
+                        <input type="tel" id="buyerPhone"
+                               placeholder="10-digit mobile number"
+                               inputmode="numeric" maxlength="10"
+                               pattern="[0-9]{10}" required>
+                    </div>
 
                     <label for="buyerAddress">Delivery Address *</label>
                     <textarea id="buyerAddress" required></textarea>
@@ -331,6 +357,10 @@
     const checkoutForm = document.getElementById("checkoutForm");
     const checkoutMessage = document.getElementById("checkoutMessage");
 
+    document.getElementById("buyerPhone").addEventListener("input", (e) => {
+        e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10);
+    });
+
     buyNowBtn.addEventListener("click", async () => {
         const { data: { user } } = await supabaseClient.auth.getUser();
 
@@ -379,10 +409,19 @@
         );
 
         const buyerName = document.getElementById("buyerName").value.trim();
-        const buyerPhone =
+        const buyerPhoneDigits =
             document.getElementById("buyerPhone").value.trim();
         const buyerAddress =
             document.getElementById("buyerAddress").value.trim();
+
+        if (!/^[0-9]{10}$/.test(buyerPhoneDigits)) {
+            checkoutMessage.style.color = "#9a3412";
+            checkoutMessage.textContent =
+                "Please enter a valid 10-digit phone number.";
+            return;
+        }
+
+        const buyerPhone = "+91" + buyerPhoneDigits;
 
         checkoutMessage.style.color = "#9a3412";
         checkoutMessage.textContent = "Starting secure payment...";
