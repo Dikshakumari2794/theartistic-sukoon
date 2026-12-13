@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Sell Your Art | The Artistic Sukoon</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #fffdf9;
+            color: #123c3a;
+        }
+
+        nav {
+            background: white;
+            padding: 20px 7%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 18px;
+            box-shadow: 0 2px 10px #00000010;
+        }
+
+        .logo {
+            font-size: 22px;
+            font-weight: bold;
+            color: #075e54;
+            text-decoration: none;
+        }
+
+        nav a {
+            color: #123c3a;
+            text-decoration: none;
+            margin-left: 24px;
+            font-size: 15px;
+        }
+
+        .wrap {
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 48px 20px 90px;
+        }
+
+        .page-head {
+            text-align: center;
+            margin-bottom: 36px;
+        }
+
+        .page-head h1 {
+            font-size: 32px;
+            color: #075e54;
+            margin-bottom: 10px;
+        }
+
+        .page-head p {
+            color: #5a6b67;
+            font-size: 15.5px;
+        }
+
+        .card {
+            background: #ffffff;
+            border: 1px solid #e3ded3;
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 28px;
+            box-shadow: 0 4px 16px #00000008;
+        }
+
+        .card h2 {
+            font-size: 20px;
+            color: #075e54;
+            margin-bottom: 18px;
+        }
+
+        label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            margin: 16px 0 6px;
+        }
+
+        label:first-of-type {
+            margin-top: 0;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        textarea,
+        select {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid #d8d2c4;
+            border-radius: 8px;
+            font-size: 15px;
+            font-family: inherit;
+            color: #123c3a;
+        }
+
+        textarea {
+            min-height: 90px;
+            resize: vertical;
+        }
+
+        input[type="file"] {
+            margin-top: 4px;
+        }
+
+        .hint {
+            font-size: 13px;
+            color: #8a8477;
+            margin-top: 6px;
+        }
+
+        img.preview {
+            display: none;
+            max-width: 100%;
+            max-height: 220px;
+            border-radius: 10px;
+            margin-top: 12px;
+            object-fit: cover;
+        }
+
+        .badge-note {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #fbeed8;
+            color: #8a5a10;
+            border-radius: 10px;
+            padding: 14px 18px;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+
+        button.submit-btn {
+            width: 100%;
+            margin-top: 24px;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            background: #075e54;
+            color: white;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        button.submit-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        #formMessage {
+            margin-top: 14px;
+            font-size: 14.5px;
+        }
+
+        #loginNotice {
+            text-align: center;
+            padding: 60px 20px;
+        }
+
+        #loginNotice a {
+            color: #075e54;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <a href="index.html" class="logo">The Artistic Sukoon</a>
+        <div>
+            <a href="shop.html">Shop</a>
+            <a href="courses.html">Courses</a>
+            <a href="index.html">Home</a>
+        </div>
+    </nav>
+
+    <div class="wrap" id="pageWrap" style="display:none;">
+        <div class="page-head">
+            <h1>🖌️ Sell Your Art</h1>
+            <p>Submit your artwork — it goes live on the Shop right away, with an
+                "Unverified" badge until our team reviews your profile.</p>
+        </div>
+
+        <div class="card" id="profileCard">
+            <h2>Your Artist Profile</h2>
+
+            <label for="displayName">Your Name (shown publicly) *</label>
+            <input type="text" id="displayName" required>
+
+            <label for="bio">Short Bio</label>
+            <textarea id="bio" placeholder="Tell buyers a little about yourself and your art..."></textarea>
+
+            <label for="profilePhotoFile">Profile Photo</label>
+            <input type="file" id="profilePhotoFile" accept="image/*">
+            <img id="profilePhotoPreview" class="preview" alt="Profile preview">
+            <p class="hint">Optional, but helps buyers trust your work.</p>
+
+            <div class="badge-note" id="verifiedNote" style="display:none;"></div>
+
+            <button type="button" class="submit-btn" id="saveProfileBtn">
+                Save Profile
+            </button>
+            <p id="profileMessage"></p>
+        </div>
+
+        <div class="card" id="artworkCard">
+            <h2>Submit an Artwork</h2>
+
+            <label for="artName">Artwork Name *</label>
+            <input type="text" id="artName" required>
+
+            <label for="artDescription">Description</label>
+            <textarea id="artDescription"></textarea>
+
+            <label for="artPrice">Price (₹) *</label>
+            <input type="number" id="artPrice" min="0" step="1" required>
+
+            <label for="artCategory">Category *</label>
+            <select id="artCategory" required>
+                <option value="paintings">Paintings</option>
+                <option value="sketches">Sketches</option>
+                <option value="digital-art">Digital Art</option>
+            </select>
+
+            <label for="artImageFile">Artwork Photo *</label>
+            <input type="file" id="artImageFile" accept="image/*" required>
+            <img id="artImagePreview" class="preview" alt="Artwork preview">
+
+            <button type="button" class="submit-btn" id="submitArtBtn">
+                Submit Artwork
+            </button>
+            <p id="formMessage"></p>
+        </div>
+    </div>
+
+    <div id="loginNotice">
+        <p>Apni art bechne ke liye pehle <a href="login.html">Login</a> karein.</p>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        const SUPABASE_URL = "https://lggdeyewxrqpzgqemrmr.supabase.co";
+        const SUPABASE_ANON_KEY = "sb_publishable_etpSTvH7sSkyGPd1qQqbbQ_WvSlvNSr";
+
+        const supabaseClient = window.supabase.createClient(
+            SUPABASE_URL,
+            SUPABASE_ANON_KEY
+        );
+
+        let currentUser = null;
+        let existingProfile = null;
+
+        function previewFile(fileInput, imgEl) {
+            fileInput.addEventListener("change", () => {
+                const file = fileInput.files[0];
+                if (!file) {
+                    imgEl.style.display = "none";
+                    return;
+                }
+                imgEl.src = URL.createObjectURL(file);
+                imgEl.style.display = "block";
+            });
+        }
+
+        previewFile(
+            document.getElementById("profilePhotoFile"),
+            document.getElementById("profilePhotoPreview")
+        );
+        previewFile(
+            document.getElementById("artImageFile"),
+            document.getElementById("artImagePreview")
+        );
+
+        async function loadProfile() {
+            const { data: profile } = await supabaseClient
+                .from("artist_profiles")
+                .select("*")
+                .eq("user_id", currentUser.id)
+                .maybeSingle();
+
+            existingProfile = profile || null;
+
+            if (existingProfile) {
+                document.getElementById("displayName").value =
+                    existingProfile.display_name || "";
+                document.getElementById("bio").value = existingProfile.bio || "";
+
+                if (existingProfile.profile_photo_path) {
+                    const { data: signed } = await supabaseClient.storage
+                        .from("artwork-images")
+                        .createSignedUrl(existingProfile.profile_photo_path, 300);
+                    if (signed?.signedUrl) {
+                        const img = document.getElementById("profilePhotoPreview");
+                        img.src = signed.signedUrl;
+                        img.style.display = "block";
+                    }
+                }
+
+                const note = document.getElementById("verifiedNote");
+                note.style.display = "flex";
+                note.textContent = existingProfile.is_verified
+                    ? "✅ Your profile is Verified."
+                    : "🕓 Your profile is Unverified. Our team will review it soon — your artwork is already visible on the Shop in the meantime.";
+            }
+        }
+
+        document.getElementById("saveProfileBtn")
+            .addEventListener("click", async () => {
+                const btn = document.getElementById("saveProfileBtn");
+                const message = document.getElementById("profileMessage");
+                const displayName = document.getElementById("displayName").value.trim();
+                const bio = document.getElementById("bio").value.trim();
+                const photoFile = document.getElementById("profilePhotoFile").files[0];
+
+                if (!displayName) {
+                    message.style.color = "red";
+                    message.textContent = "Naam daalna zaroori hai.";
+                    return;
+                }
+
+                btn.disabled = true;
+                message.style.color = "black";
+                message.textContent = "Saving...";
+
+                try {
+                    let photoPath = existingProfile?.profile_photo_path || null;
+
+                    if (photoFile) {
+                        const path =
+                            "artist-" + currentUser.id + "/profile-" +
+                            Date.now() + "-" + photoFile.name;
+
+                        const { error: uploadError } = await supabaseClient.storage
+                            .from("artwork-images")
+                            .upload(path, photoFile);
+
+                        if (uploadError) throw uploadError;
+                        photoPath = path;
+                    }
+
+                    const payload = {
+                        user_id: currentUser.id,
+                        display_name: displayName,
+                        bio: bio || null,
+                        profile_photo_path: photoPath
+                    };
+
+                    const { error } = await supabaseClient
+                        .from("artist_profiles")
+                        .upsert(payload, { onConflict: "user_id" });
+
+                    if (error) throw error;
+
+                    message.style.color = "green";
+                    message.textContent = "Profile saved!";
+                    await loadProfile();
+                } catch (error) {
+                    console.error("Profile save error:", error);
+                    message.style.color = "red";
+                    message.textContent = "Could not save: " + error.message;
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+
+        document.getElementById("submitArtBtn")
+            .addEventListener("click", async () => {
+                const btn = document.getElementById("submitArtBtn");
+                const message = document.getElementById("formMessage");
+
+                const name = document.getElementById("artName").value.trim();
+                const description = document.getElementById("artDescription").value.trim();
+                const price = document.getElementById("artPrice").value;
+                const category = document.getElementById("artCategory").value;
+                const imageFile = document.getElementById("artImageFile").files[0];
+
+                if (!name || !price || !imageFile) {
+                    message.style.color = "red";
+                    message.textContent =
+                        "Naam, price aur photo bharna zaroori hai.";
+                    return;
+                }
+
+                const displayName = document.getElementById("displayName").value.trim();
+                if (!displayName) {
+                    message.style.color = "red";
+                    message.textContent =
+                        "Pehle upar apna Artist Profile save karein.";
+                    return;
+                }
+
+                btn.disabled = true;
+                message.style.color = "black";
+                message.textContent = "Submitting...";
+
+                try {
+                    if (!existingProfile) {
+                        const { error: profileError } = await supabaseClient
+                            .from("artist_profiles")
+                            .upsert({
+                                user_id: currentUser.id,
+                                display_name: displayName,
+                                bio: document.getElementById("bio").value.trim() || null
+                            }, { onConflict: "user_id" });
+                        if (profileError) throw profileError;
+                    }
+
+                    const path =
+                        "artist-" + currentUser.id + "/artwork-" +
+                        Date.now() + "-" + imageFile.name;
+
+                    const { error: uploadError } = await supabaseClient.storage
+                        .from("artwork-images")
+                        .upload(path, imageFile);
+
+                    if (uploadError) throw uploadError;
+
+                    const { data: publicUrlData } = supabaseClient.storage
+                        .from("artwork-images")
+                        .getPublicUrl(path);
+
+                    const { error: insertError } = await supabaseClient
+                        .from("artworks")
+                        .insert({
+                            name,
+                            description: description || null,
+                            price: Number(price),
+                            category,
+                            image_url: publicUrlData.publicUrl,
+                            artist_id: currentUser.id
+                        });
+
+                    if (insertError) throw insertError;
+
+                    message.style.color = "green";
+                    message.textContent =
+                        "Artwork submitted! Ye ab Shop page par live hai.";
+
+                    document.getElementById("artName").value = "";
+                    document.getElementById("artDescription").value = "";
+                    document.getElementById("artPrice").value = "";
+                    document.getElementById("artImageFile").value = "";
+                    document.getElementById("artImagePreview").style.display = "none";
+
+                    await loadProfile();
+                } catch (error) {
+                    console.error("Artwork submit error:", error);
+                    message.style.color = "red";
+                    message.textContent = "Could not submit: " + error.message;
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+
+        async function init() {
+            const { data: { user } } = await supabaseClient.auth.getUser();
+
+            if (!user) {
+                document.getElementById("loginNotice").style.display = "block";
+                document.getElementById("pageWrap").style.display = "none";
+                return;
+            }
+
+            currentUser = user;
+            document.getElementById("loginNotice").style.display = "none";
+            document.getElementById("pageWrap").style.display = "block";
+
+            await loadProfile();
+        }
+
+        init();
+    </script>
+</body>
+</html>

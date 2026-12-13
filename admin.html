@@ -378,6 +378,9 @@
       <button class="nav-item" id="navCourses" type="button">
         📚 Courses
       </button>
+      <button class="nav-item" id="navArtists" type="button">
+        🖌️ Artists
+      </button>
 
       <div class="sidebar-bottom">
         <button id="logoutButton" type="button">Logout</button>
@@ -689,6 +692,18 @@
         </div>
       </section>
 
+      <!-- ===== ARTISTS VIEW ===== -->
+      <section class="view" id="viewArtists">
+        <div class="main-header">
+          <div>
+            <h2>Artists</h2>
+            <p>Review artist-submitted profiles and mark trusted ones as Verified.</p>
+          </div>
+        </div>
+
+        <div id="artistsContainer"></div>
+      </section>
+
     </main>
   </div>
 
@@ -711,6 +726,7 @@
     const navProductOrders = document.getElementById("navProductOrders");
     const navDigitalProducts = document.getElementById("navDigitalProducts");
     const navCourses = document.getElementById("navCourses");
+    const navArtists = document.getElementById("navArtists");
 
     const viewDashboard = document.getElementById("viewDashboard");
     const viewOrders = document.getElementById("viewOrders");
@@ -719,6 +735,7 @@
     const viewDigitalProducts =
       document.getElementById("viewDigitalProducts");
     const viewCourses = document.getElementById("viewCourses");
+    const viewArtists = document.getElementById("viewArtists");
 
     const goToOrdersBtn = document.getElementById("goToOrdersBtn");
     const goToProductOrdersBtn =
@@ -729,12 +746,14 @@
     let allProductOrders = [];
     let allDigitalProducts = [];
     let allCourses = [];
+    let allArtists = [];
 
     let ordersLoaded = false;
     let artworksLoaded = false;
     let productOrdersLoaded = false;
     let digitalProductsLoaded = false;
     let coursesLoaded = false;
+    let artistsLoaded = false;
 
     const views = {
       dashboard: { btn: navDashboard, section: viewDashboard },
@@ -744,7 +763,8 @@
       digitalProducts: {
         btn: navDigitalProducts, section: viewDigitalProducts
       },
-      courses: { btn: navCourses, section: viewCourses }
+      courses: { btn: navCourses, section: viewCourses },
+      artists: { btn: navArtists, section: viewArtists }
     };
 
     function showView(name) {
@@ -765,11 +785,15 @@
       if (name === "courses" && !coursesLoaded) {
         loadCourses();
       }
+      if (name === "artists" && !artistsLoaded) {
+        loadArtists();
+      }
     }
 
     navDashboard.addEventListener("click", () => showView("dashboard"));
     navOrders.addEventListener("click", () => showView("orders"));
     navArtworks.addEventListener("click", () => showView("artworks"));
+    navArtists.addEventListener("click", () => showView("artists"));
     navProductOrders.addEventListener("click", () =>
       showView("productOrders")
     );
@@ -1360,6 +1384,20 @@
         return;
       }
 
+      const submittedArtistIds = [...new Set(
+        allArtworks.filter(a => a.artist_id).map(a => a.artist_id)
+      )];
+
+      let artworkArtistMap = {};
+      if (submittedArtistIds.length > 0) {
+        const { data: artists } = await supabaseClient
+          .from("artist_profiles")
+          .select("user_id, display_name, is_verified")
+          .in("user_id", submittedArtistIds);
+
+        (artists || []).forEach(a => { artworkArtistMap[a.user_id] = a; });
+      }
+
       for (const art of allArtworks) {
         const card = document.createElement("article");
         card.className = "artwork-card";
@@ -1375,6 +1413,18 @@
         const title = document.createElement("h3");
         title.textContent = art.name;
         body.appendChild(title);
+
+        if (art.artist_id) {
+          const submittingArtist = artworkArtistMap[art.artist_id];
+          const artistLine = document.createElement("p");
+          artistLine.className = "muted";
+          artistLine.style.fontSize = "12.5px";
+          artistLine.textContent = submittingArtist
+            ? "Submitted by: " + submittingArtist.display_name +
+              (submittingArtist.is_verified ? " (Verified)" : " (Unverified)")
+            : "Submitted by an artist";
+          body.appendChild(artistLine);
+        }
 
         const category = document.createElement("p");
         category.className = "muted";
@@ -1529,6 +1579,139 @@
         saveBtn.disabled = false;
       }
     });
+
+    /* ===================== ARTISTS ===================== */
+
+    const artistsContainer = document.getElementById("artistsContainer");
+
+    async function loadArtists() {
+      artistsContainer.replaceChildren();
+
+      const { data: artists, error } = await supabaseClient
+        .from("artist_profiles")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        artistsContainer.innerHTML =
+          '<p class="muted">Could not load artists.</p>';
+        console.error(error);
+        return;
+      }
+
+      allArtists = artists || [];
+      artistsLoaded = true;
+
+      if (allArtists.length === 0) {
+        artistsContainer.innerHTML =
+          '<p class="muted">No artists have created a profile yet.</p>';
+        return;
+      }
+
+      const { data: artworkCounts } = await supabaseClient
+        .from("artworks")
+        .select("artist_id")
+        .not("artist_id", "is", null);
+
+      const countByArtist = {};
+      (artworkCounts || []).forEach(row => {
+        countByArtist[row.artist_id] =
+          (countByArtist[row.artist_id] || 0) + 1;
+      });
+
+      for (const artist of allArtists) {
+        const card = document.createElement("article");
+        card.className = "order";
+
+        const heading = document.createElement("h2");
+        heading.textContent = artist.display_name;
+        card.appendChild(heading);
+
+        const details = [
+          ["Artworks submitted", countByArtist[artist.user_id] || 0],
+          ["Bio", artist.bio],
+          ["Joined", artist.created_at
+            ? new Date(artist.created_at).toLocaleString()
+            : null]
+        ];
+
+        for (const [label, value] of details) {
+          if (value === null || value === undefined || value === "") {
+            continue;
+          }
+          const p = document.createElement("p");
+          const strong = document.createElement("strong");
+          strong.textContent = `${label}: `;
+          p.appendChild(strong);
+          p.appendChild(document.createTextNode(String(value)));
+          card.appendChild(p);
+        }
+
+        const link = document.createElement("a");
+        link.href = "artist-profile.html?id=" + artist.user_id;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = "View Public Profile →";
+        link.style.display = "inline-block";
+        link.style.marginTop = "8px";
+        card.appendChild(link);
+
+        const statusSection = document.createElement("div");
+        statusSection.style.marginTop = "16px";
+        statusSection.style.padding = "12px";
+        statusSection.style.borderTop = "1px solid #ddd";
+
+        const statusLabel = document.createElement("p");
+        statusLabel.style.fontWeight = "bold";
+        statusLabel.style.marginBottom = "8px";
+        statusLabel.textContent = artist.is_verified
+          ? "Status: ✅ Verified"
+          : "Status: 🕓 Unverified";
+        statusSection.appendChild(statusLabel);
+
+        const toggleBtn = document.createElement("button");
+        toggleBtn.type = "button";
+        toggleBtn.textContent = artist.is_verified
+          ? "Unverify Artist"
+          : "Mark as Verified";
+        toggleBtn.style.padding = "9px 14px";
+        toggleBtn.style.background = artist.is_verified ? "#a8690a" : "#2f6f4f";
+        toggleBtn.style.color = "white";
+        toggleBtn.style.border = "none";
+        toggleBtn.style.borderRadius = "6px";
+        toggleBtn.style.cursor = "pointer";
+
+        const toggleMessage = document.createElement("p");
+        toggleMessage.style.marginTop = "8px";
+
+        toggleBtn.addEventListener("click", async () => {
+          toggleBtn.disabled = true;
+          toggleMessage.textContent = "Saving...";
+
+          try {
+            const { error } = await supabaseClient
+              .from("artist_profiles")
+              .update({ is_verified: !artist.is_verified })
+              .eq("user_id", artist.user_id);
+
+            if (error) throw error;
+
+            await loadArtists();
+          } catch (error) {
+            console.error("Artist verify error:", error);
+            toggleMessage.style.color = "red";
+            toggleMessage.textContent = "Could not save: " + error.message;
+            toggleBtn.disabled = false;
+          }
+        });
+
+        statusSection.appendChild(toggleBtn);
+        statusSection.appendChild(toggleMessage);
+        card.appendChild(statusSection);
+
+        artistsContainer.appendChild(card);
+      }
+    }
 
     /* ===================== PRODUCT ORDERS ===================== */
 

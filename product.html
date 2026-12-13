@@ -183,6 +183,7 @@
 
         <div class="details">
             <h1 id="artName">Loading...</h1>
+            <p id="artByline" style="font-size:14px; margin-bottom:8px;"></p>
             <p id="artDescription"></p>
             <p class="price" id="artPrice"></p>
 
@@ -302,6 +303,25 @@
         document.getElementById("artImage").alt = artwork.name;
 
         document.title = artwork.name + " | The Artistic Sukoon";
+
+        const byline = document.getElementById("artByline");
+        if (artwork.artist_id) {
+            const { data: artist } = await supabaseClient
+                .from("artist_profiles")
+                .select("display_name, is_verified")
+                .eq("user_id", artwork.artist_id)
+                .maybeSingle();
+
+            if (artist) {
+                byline.innerHTML =
+                    'By <a href="artist-profile.html?id=' + artwork.artist_id +
+                    '" style="color:#075e54; text-decoration:none; font-weight:600;">' +
+                    artist.display_name + '</a>' +
+                    (artist.is_verified ? ' ✅ Verified Artist' : ' 🕓 Unverified Artist');
+            }
+        } else {
+            byline.textContent = "By The Artistic Sukoon";
+        }
 
         setupUpiPayment(artwork);
     }

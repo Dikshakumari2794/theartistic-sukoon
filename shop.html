@@ -333,6 +333,20 @@
 
             grid.innerHTML = "";
 
+            const artistIds = [...new Set(
+                artworks.filter(a => a.artist_id).map(a => a.artist_id)
+            )];
+
+            let artistMap = {};
+            if (artistIds.length > 0) {
+                const { data: artists } = await supabaseClient
+                    .from("artist_profiles")
+                    .select("user_id, display_name, is_verified")
+                    .in("user_id", artistIds);
+
+                (artists || []).forEach(a => { artistMap[a.user_id] = a; });
+            }
+
             for (const art of artworks) {
                 const card = document.createElement("article");
                 card.className = "art-card";
@@ -349,6 +363,24 @@
                 const title = document.createElement("h3");
                 title.textContent = art.name;
                 info.appendChild(title);
+
+                const byLine = document.createElement("p");
+                byLine.className = "description";
+                byLine.style.fontSize = "13px";
+
+                if (art.artist_id && artistMap[art.artist_id]) {
+                    const artist = artistMap[art.artist_id];
+                    const byLink = document.createElement("a");
+                    byLink.href = "artist-profile.html?id=" + art.artist_id;
+                    byLink.style.color = "#075e54";
+                    byLink.style.textDecoration = "none";
+                    byLink.textContent = "By " + artist.display_name +
+                        (artist.is_verified ? " ✅" : " 🕓");
+                    byLine.appendChild(byLink);
+                } else {
+                    byLine.textContent = "By The Artistic Sukoon";
+                }
+                info.appendChild(byLine);
 
                 if (art.description) {
                     const desc = document.createElement("p");
