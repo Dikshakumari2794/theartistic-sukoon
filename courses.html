@@ -117,6 +117,49 @@
             margin-bottom: 10px;
         }
 
+        .price.free {
+            color: #0d7a4f;
+        }
+
+        .section-heading {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 34px 0 18px;
+        }
+
+        .section-heading:first-child {
+            margin-top: 0;
+        }
+
+        .section-heading h2 {
+            color: #393331;
+            font-size: 21px;
+        }
+
+        .section-heading .tag {
+            font-size: 12px;
+            font-weight: bold;
+            padding: 4px 12px;
+            border-radius: 12px;
+        }
+
+        .section-heading .tag.free {
+            background: #e3f6ec;
+            color: #0d7a4f;
+        }
+
+        .section-heading .tag.paid {
+            background: #fbeee9;
+            color: #b76e79;
+        }
+
+        .section-empty {
+            color: #887971;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+
         .enroll-btn {
             display: block;
             width: 100%;
@@ -168,17 +211,33 @@
 </header>
 
 <section class="hero">
-    <h1>Learn to Draw &mdash; Paid Courses</h1>
+    <h1>Learn to Draw</h1>
     <p>
         Step-by-step video courses to help you learn and improve your
         drawing &amp; painting skills, taught directly by the artist.
-        Enroll once, watch anytime.
+        Start with a free course or enroll in a paid one &mdash;
+        watch anytime.
     </p>
 </section>
 
 <main>
     <p id="message">Loading courses...</p>
-    <div class="grid" id="coursesGrid"></div>
+
+    <div id="freeSection" style="display:none;">
+        <div class="section-heading">
+            <h2>Free Courses</h2>
+            <span class="tag free">🆓 Free</span>
+        </div>
+        <div class="grid" id="freeCoursesGrid"></div>
+    </div>
+
+    <div id="paidSection" style="display:none;">
+        <div class="section-heading">
+            <h2>Paid Courses</h2>
+            <span class="tag paid">💰 Paid</span>
+        </div>
+        <div class="grid" id="paidCoursesGrid"></div>
+    </div>
 </main>
 
 <footer>
@@ -252,9 +311,49 @@
         );
     }
 
+    function renderCourseCard(course, grid, courses) {
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const enrolled = isEnrolled(course.id);
+        const isFree = Number(course.price) === 0;
+
+        card.innerHTML = `
+            <div class="thumb-wrap">
+                <img src="${course.thumbnail_url || ''}" alt="${course.title}">
+            </div>
+            <div class="card-body">
+                <h3>${course.title}</h3>
+                <p class="desc">${course.description || ""}</p>
+                <p class="price${isFree ? ' free' : ''}">${
+                    isFree
+                    ? "Free"
+                    : "₹" + Number(course.price).toLocaleString("en-IN")
+                }</p>
+                ${
+                    enrolled
+                    ? `<a class="enrolled-badge" href="course-player.html?id=${course.id}">▶ Watch Course</a>`
+                    : `<button class="enroll-btn" data-id="${course.id}">${
+                        isFree ? "Start for Free" : "Enroll Now"
+                      }</button>`
+                }
+            </div>
+        `;
+
+        grid.appendChild(card);
+
+        const btn = card.querySelector(".enroll-btn");
+        if (btn) {
+            btn.addEventListener("click", () => startEnrollment(course.id, courses));
+        }
+    }
+
     async function loadCourses() {
         const message = document.getElementById("message");
-        const grid = document.getElementById("coursesGrid");
+        const freeSection = document.getElementById("freeSection");
+        const paidSection = document.getElementById("paidSection");
+        const freeGrid = document.getElementById("freeCoursesGrid");
+        const paidGrid = document.getElementById("paidCoursesGrid");
 
         const { data: { user } } = await supabaseClient.auth.getUser();
         myEnrollments = await loadMyEnrollments(user);
@@ -276,36 +375,21 @@
         }
 
         message.style.display = "none";
-        grid.replaceChildren();
+        freeGrid.replaceChildren();
+        paidGrid.replaceChildren();
 
-        courses.forEach((course) => {
-            const card = document.createElement("div");
-            card.className = "card";
+        const freeCourses = courses.filter((c) => Number(c.price) === 0);
+        const paidCourses = courses.filter((c) => Number(c.price) > 0);
 
-            const enrolled = isEnrolled(course.id);
+        if (freeCourses.length) {
+            freeSection.style.display = "block";
+            freeCourses.forEach((course) => renderCourseCard(course, freeGrid, courses));
+        }
 
-            card.innerHTML = `
-                <div class="thumb-wrap">
-                    <img src="${course.thumbnail_url || ''}" alt="${course.title}">
-                </div>
-                <div class="card-body">
-                    <h3>${course.title}</h3>
-                    <p class="desc">${course.description || ""}</p>
-                    <p class="price">₹${Number(course.price).toLocaleString("en-IN")}</p>
-                    ${
-                        enrolled
-                        ? `<a class="enrolled-badge" href="course-player.html?id=${course.id}">▶ Watch Course</a>`
-                        : `<button class="enroll-btn" data-id="${course.id}">Enroll Now</button>`
-                    }
-                </div>
-            `;
-
-            grid.appendChild(card);
-        });
-
-        grid.querySelectorAll(".enroll-btn").forEach((btn) => {
-            btn.addEventListener("click", () => startEnrollment(btn.dataset.id, courses));
-        });
+        if (paidCourses.length) {
+            paidSection.style.display = "block";
+            paidCourses.forEach((course) => renderCourseCard(course, paidGrid, courses));
+        }
     }
 
     async function startEnrollment(courseId, courses) {
@@ -320,6 +404,8 @@
         const course = courses.find(c => String(c.id) === String(courseId));
         if (!course) return;
 
+        const isFree = Number(course.price) === 0;
+
         const { data: enrollment, error: insertError } = await supabaseClient
             .from("course_enrollments")
             .insert({
@@ -329,7 +415,7 @@
                 buyer_id: user.id,
                 buyer_name: user.email,
                 email: user.email,
-                status: "Awaiting Payment"
+                status: isFree ? "Paid" : "Awaiting Payment"
             })
             .select()
             .single();
@@ -341,6 +427,17 @@
         }
 
         const button = document.querySelector(`.enroll-btn[data-id="${courseId}"]`);
+
+        if (isFree) {
+            if (button) {
+                button.disabled = true;
+                button.textContent = "Enrolling...";
+            }
+            await sendCourseEnrollmentEmails(enrollment, course, user);
+            window.location.href = "course-player.html?id=" + course.id;
+            return;
+        }
+
         if (button) {
             button.disabled = true;
             button.textContent = "Starting payment...";
