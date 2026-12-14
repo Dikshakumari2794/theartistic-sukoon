@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Shop Art | The Artistic Sukoon</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
 
     <style>
         * {
@@ -86,6 +87,25 @@
         .hero p {
             color: #555;
             line-height: 1.7;
+        }
+
+        .search-row {
+            display: flex;
+            justify-content: center;
+            padding: 20px 7% 0;
+        }
+
+        .search-row input {
+            width: 100%;
+            max-width: 420px;
+            padding: 12px 18px;
+            border: 1px solid #d8e5df;
+            border-radius: 25px;
+            font-size: 15px;
+        }
+
+        .search-row input:focus {
+            outline: 2px solid #075e54;
         }
 
         .filters {
@@ -262,6 +282,11 @@
         </p>
     </section>
 
+    <!-- Search -->
+    <div class="search-row">
+        <input type="text" id="searchBox" placeholder="Search artworks by name...">
+    </div>
+
     <!-- Category filters -->
     <div class="filters" id="filters">
         <a href="shop.html" class="filter-chip" data-category="">All</a>
@@ -306,59 +331,21 @@
             });
         }
 
-        async function loadArtworks() {
+        let lastLoadedArtworks = [];
+        let lastArtistMap = {};
+
+        function getSearchTerm() {
+            return document.getElementById("searchBox").value.trim().toLowerCase();
+        }
+
+        function renderArtworkCards(artworks, artistMap) {
             const grid = document.getElementById("artworksGrid");
-            const heading = document.getElementById("shopHeading");
-
-            let query = supabaseClient
-                .from("artworks")
-                .select("*")
-                .order("created_at", { ascending: false });
-
-            if (activeCategory) {
-                query = query.eq("category", activeCategory);
-            }
-
-            const { data: artworks, error } = await query;
-
-            if (error) {
-                grid.innerHTML =
-                    '<p class="empty-msg">Artworks load nahi ho paaye. ' +
-                    'Baad me dobara try karein.</p>';
-                console.error("Shop load error:", error);
-                return;
-            }
-
-            if (activeCategory) {
-                const label = activeCategory
-                    .replace("-", " ")
-                    .replace(/\b\w/g, c => c.toUpperCase());
-                heading.textContent = label;
-            } else {
-                heading.textContent = "Our Art Collection";
-            }
+            grid.innerHTML = "";
 
             if (!artworks || artworks.length === 0) {
                 grid.innerHTML =
-                    '<p class="empty-msg">Is category me abhi koi ' +
-                    'artwork available nahi hai.</p>';
+                    '<p class="empty-msg">Koi artwork is naam se nahi mili.</p>';
                 return;
-            }
-
-            grid.innerHTML = "";
-
-            const artistIds = [...new Set(
-                artworks.filter(a => a.artist_id).map(a => a.artist_id)
-            )];
-
-            let artistMap = {};
-            if (artistIds.length > 0) {
-                const { data: artists } = await supabaseClient
-                    .from("artist_profiles")
-                    .select("user_id, display_name, is_verified")
-                    .in("user_id", artistIds);
-
-                (artists || []).forEach(a => { artistMap[a.user_id] = a; });
             }
 
             for (const art of artworks) {
@@ -425,6 +412,84 @@
                 grid.appendChild(card);
             }
         }
+
+        function applySearchAndRender() {
+            const term = getSearchTerm();
+
+            const filtered = !term
+                ? lastLoadedArtworks
+                : lastLoadedArtworks.filter((art) => {
+                    const haystack =
+                        (art.name || "").toLowerCase() + " " +
+                        (art.description || "").toLowerCase();
+                    return haystack.includes(term);
+                });
+
+            renderArtworkCards(filtered, lastArtistMap);
+        }
+
+        async function loadArtworks() {
+            const grid = document.getElementById("artworksGrid");
+            const heading = document.getElementById("shopHeading");
+
+            let query = supabaseClient
+                .from("artworks")
+                .select("*")
+                .order("created_at", { ascending: false });
+
+            if (activeCategory) {
+                query = query.eq("category", activeCategory);
+            }
+
+            const { data: artworks, error } = await query;
+
+            if (error) {
+                grid.innerHTML =
+                    '<p class="empty-msg">Artworks load nahi ho paaye. ' +
+                    'Baad me dobara try karein.</p>';
+                console.error("Shop load error:", error);
+                return;
+            }
+
+            if (activeCategory) {
+                const label = activeCategory
+                    .replace("-", " ")
+                    .replace(/\b\w/g, c => c.toUpperCase());
+                heading.textContent = label;
+            } else {
+                heading.textContent = "Our Art Collection";
+            }
+
+            if (!artworks || artworks.length === 0) {
+                grid.innerHTML =
+                    '<p class="empty-msg">Is category me abhi koi ' +
+                    'artwork available nahi hai.</p>';
+                lastLoadedArtworks = [];
+                lastArtistMap = {};
+                return;
+            }
+
+            const artistIds = [...new Set(
+                artworks.filter(a => a.artist_id).map(a => a.artist_id)
+            )];
+
+            let artistMap = {};
+            if (artistIds.length > 0) {
+                const { data: artists } = await supabaseClient
+                    .from("artist_profiles")
+                    .select("user_id, display_name, is_verified")
+                    .in("user_id", artistIds);
+
+                (artists || []).forEach(a => { artistMap[a.user_id] = a; });
+            }
+
+            lastLoadedArtworks = artworks;
+            lastArtistMap = artistMap;
+
+            applySearchAndRender();
+        }
+
+        document.getElementById("searchBox").addEventListener("input", applySearchAndRender);
 
         async function updateNavForUser() {
             const { data: { user } } = await supabaseClient.auth.getUser();
