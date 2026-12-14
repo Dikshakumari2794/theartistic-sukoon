@@ -178,6 +178,116 @@
             line-height: 1.5;
         }
 
+        .reviews-section {
+            max-width: 900px;
+            margin: 10px auto 50px;
+            padding: 0 18px;
+        }
+
+        .reviews-section h2 {
+            color: #393331;
+            margin-bottom: 6px;
+        }
+
+        .rating-summary {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .rating-summary .stars {
+            color: #e0a800;
+            font-size: 20px;
+        }
+
+        .rating-summary .count {
+            color: #887971;
+            font-size: 14px;
+        }
+
+        .review-form {
+            background: white;
+            border-radius: 12px;
+            padding: 18px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+            margin-bottom: 22px;
+        }
+
+        .review-form label {
+            display: block;
+            font-weight: bold;
+            margin: 10px 0 6px;
+        }
+
+        .star-picker {
+            font-size: 26px;
+            cursor: pointer;
+            letter-spacing: 4px;
+        }
+
+        .star-picker span {
+            color: #ccc;
+        }
+
+        .star-picker span.selected {
+            color: #e0a800;
+        }
+
+        .review-form textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            min-height: 70px;
+            font-family: Arial, sans-serif;
+        }
+
+        .review-form button {
+            margin-top: 12px;
+            padding: 10px 22px;
+            border: none;
+            border-radius: 20px;
+            background: #b76e79;
+            color: white;
+            cursor: pointer;
+        }
+
+        .review-card {
+            background: white;
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.05);
+            margin-bottom: 12px;
+        }
+
+        .review-card .review-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+
+        .review-card .stars {
+            color: #e0a800;
+        }
+
+        .review-card .review-name {
+            font-weight: bold;
+        }
+
+        .review-card .review-date {
+            color: #a69a93;
+            font-size: 12px;
+        }
+
+        .review-card p {
+            color: #5c514c;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
         footer {
             text-align: center;
             background: #393331;
@@ -261,6 +371,35 @@
                 </form>
             </section>
         </div>
+    </section>
+
+    <section class="reviews-section">
+        <h2>Reviews</h2>
+        <div class="rating-summary" id="ratingSummary">
+            <span class="stars">☆☆☆☆☆</span>
+            <span class="count">No reviews yet</span>
+        </div>
+
+        <div class="review-form" id="reviewFormBox" style="display:none;">
+            <label>Your Rating</label>
+            <div class="star-picker" id="starPicker">
+                <span data-value="1">★</span><span data-value="2">★</span><span
+                data-value="3">★</span><span data-value="4">★</span><span
+                data-value="5">★</span>
+            </div>
+
+            <label for="reviewComment">Your Review (optional)</label>
+            <textarea id="reviewComment" placeholder="What did you think?"></textarea>
+
+            <button type="button" id="submitReviewBtn">Submit Review</button>
+            <p id="reviewMessage" style="margin-top:10px;font-size:14px;"></p>
+        </div>
+
+        <p id="reviewLoginNote" style="color:#887971;font-size:14px;margin-bottom:16px;">
+            <a href="login.html" style="color:#b76e79;">Login</a> to write a review.
+        </p>
+
+        <div id="reviewsList"></div>
     </section>
 </main>
 
@@ -359,6 +498,7 @@
         }
 
         setupUpiPayment(artwork);
+        loadReviews();
     }
 
     const buyNowBtn = document.getElementById("buyNowBtn");
@@ -606,6 +746,164 @@
     });
 
     loadArtwork();
+
+    // ===== Reviews & Ratings =====
+    let selectedRating = 0;
+    let currentReviewUser = null;
+
+    function renderStars(value, size) {
+        const full = Math.round(value);
+        let html = "";
+        for (let i = 1; i <= 5; i++) {
+            html += i <= full ? "★" : "☆";
+        }
+        return html;
+    }
+
+    function setupStarPicker() {
+        const stars = document.querySelectorAll("#starPicker span");
+        stars.forEach((star) => {
+            star.addEventListener("click", () => {
+                selectedRating = Number(star.dataset.value);
+                stars.forEach((s) => {
+                    s.classList.toggle(
+                        "selected",
+                        Number(s.dataset.value) <= selectedRating
+                    );
+                });
+            });
+        });
+    }
+
+    async function loadReviews() {
+        if (!currentArtwork) return;
+
+        const { data: { user } } = await supabaseClient.auth.getUser();
+        currentReviewUser = user;
+
+        const reviewFormBox = document.getElementById("reviewFormBox");
+        const reviewLoginNote = document.getElementById("reviewLoginNote");
+
+        if (user) {
+            reviewFormBox.style.display = "block";
+            reviewLoginNote.style.display = "none";
+        } else {
+            reviewFormBox.style.display = "none";
+            reviewLoginNote.style.display = "block";
+        }
+
+        const { data: reviews, error } = await supabaseClient
+            .from("reviews")
+            .select("*")
+            .eq("item_type", "artwork")
+            .eq("item_id", currentArtwork.id)
+            .order("created_at", { ascending: false });
+
+        if (error) {
+            console.error("reviews load error:", error);
+            return;
+        }
+
+        const ratingSummary = document.getElementById("ratingSummary");
+        const reviewsList = document.getElementById("reviewsList");
+
+        if (!reviews || reviews.length === 0) {
+            ratingSummary.innerHTML =
+                '<span class="stars">☆☆☆☆☆</span>' +
+                '<span class="count">No reviews yet</span>';
+            reviewsList.innerHTML =
+                '<p style="color:#887971;">Be the first to review this artwork.</p>';
+        } else {
+            const avg =
+                reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
+
+            ratingSummary.innerHTML =
+                '<span class="stars">' + renderStars(avg, 20) + '</span>' +
+                '<span class="count">' + avg.toFixed(1) + ' out of 5 (' +
+                reviews.length + (reviews.length === 1 ? ' review' : ' reviews') +
+                ')</span>';
+
+            reviewsList.innerHTML = "";
+            reviews.forEach((r) => {
+                const card = document.createElement("div");
+                card.className = "review-card";
+                card.innerHTML =
+                    '<div class="review-top">' +
+                        '<span class="review-name">' +
+                        (r.reviewer_name || "Anonymous") + '</span>' +
+                        '<span class="review-date">' +
+                        new Date(r.created_at).toLocaleDateString("en-IN") +
+                        '</span>' +
+                    '</div>' +
+                    '<div class="stars">' + renderStars(r.rating) + '</div>' +
+                    (r.comment ? '<p></p>' : '');
+
+                if (r.comment) {
+                    card.querySelector("p").textContent = r.comment;
+                }
+
+                reviewsList.appendChild(card);
+            });
+        }
+
+        // If this user already reviewed, prefill the form so submitting
+        // again updates it instead of creating a duplicate.
+        if (user) {
+            const mine = (reviews || []).find((r) => r.user_id === user.id);
+            if (mine) {
+                selectedRating = mine.rating;
+                document.querySelectorAll("#starPicker span").forEach((s) => {
+                    s.classList.toggle(
+                        "selected",
+                        Number(s.dataset.value) <= mine.rating
+                    );
+                });
+                document.getElementById("reviewComment").value = mine.comment || "";
+            }
+        }
+    }
+
+    setupStarPicker();
+
+    document.getElementById("submitReviewBtn").addEventListener("click", async () => {
+        const reviewMessage = document.getElementById("reviewMessage");
+
+        if (!currentReviewUser) {
+            reviewMessage.textContent = "Please log in to submit a review.";
+            return;
+        }
+
+        if (!selectedRating) {
+            reviewMessage.textContent = "Please select a star rating.";
+            return;
+        }
+
+        const comment = document.getElementById("reviewComment").value.trim();
+        const name =
+            currentReviewUser.user_metadata?.full_name ||
+            currentReviewUser.email;
+
+        reviewMessage.textContent = "Submitting...";
+
+        const { error } = await supabaseClient
+            .from("reviews")
+            .upsert({
+                item_type: "artwork",
+                item_id: currentArtwork.id,
+                user_id: currentReviewUser.id,
+                reviewer_name: name,
+                rating: selectedRating,
+                comment: comment || null
+            }, { onConflict: "item_type,item_id,user_id" });
+
+        if (error) {
+            reviewMessage.textContent = "Could not submit review: " + error.message;
+            return;
+        }
+
+        reviewMessage.textContent = "Thank you for your review!";
+        await loadReviews();
+    });
 </script>
 
 </body>

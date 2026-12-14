@@ -338,6 +338,41 @@
             return document.getElementById("searchBox").value.trim().toLowerCase();
         }
 
+        let lastRatingMap = {};
+
+        async function loadRatingsFor(artworkIds) {
+            if (!artworkIds.length) return {};
+
+            const { data: reviews } = await supabaseClient
+                .from("reviews")
+                .select("item_id, rating")
+                .eq("item_type", "artwork")
+                .in("item_id", artworkIds);
+
+            const map = {};
+            (reviews || []).forEach((r) => {
+                if (!map[r.item_id]) map[r.item_id] = [];
+                map[r.item_id].push(r.rating);
+            });
+
+            const result = {};
+            Object.keys(map).forEach((id) => {
+                const list = map[id];
+                result[id] = {
+                    avg: list.reduce((a, b) => a + b, 0) / list.length,
+                    count: list.length
+                };
+            });
+            return result;
+        }
+
+        function starsHtml(value) {
+            const full = Math.round(value);
+            let html = "";
+            for (let i = 1; i <= 5; i++) html += i <= full ? "★" : "☆";
+            return html;
+        }
+
         function renderArtworkCards(artworks, artistMap) {
             const grid = document.getElementById("artworksGrid");
             grid.innerHTML = "";
@@ -389,6 +424,20 @@
                     byLine.textContent = "By The Artistic Sukoon";
                 }
                 info.appendChild(byLine);
+
+                const rating = lastRatingMap[art.id];
+                if (rating) {
+                    const ratingLine = document.createElement("p");
+                    ratingLine.style.fontSize = "13px";
+                    ratingLine.style.color = "#e0a800";
+                    ratingLine.innerHTML =
+                        starsHtml(rating.avg) +
+                        ' <span style="color:#887971;">(' +
+                        rating.avg.toFixed(1) + ", " + rating.count +
+                        (rating.count === 1 ? " review" : " reviews") +
+                        ")</span>";
+                    info.appendChild(ratingLine);
+                }
 
                 if (art.description) {
                     const desc = document.createElement("p");
@@ -485,6 +534,7 @@
 
             lastLoadedArtworks = artworks;
             lastArtistMap = artistMap;
+            lastRatingMap = await loadRatingsFor(artworks.map((a) => a.id));
 
             applySearchAndRender();
         }
