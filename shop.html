@@ -134,6 +134,20 @@
             overflow: hidden;
             box-shadow: 0 4px 18px #00000010;
             transition: transform 0.2s;
+            position: relative;
+        }
+
+        .sold-ribbon {
+            position: absolute;
+            top: 14px;
+            right: -32px;
+            transform: rotate(45deg);
+            background: #9a3412;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+            padding: 5px 40px;
+            box-shadow: 0 2px 6px #00000030;
         }
 
         .art-card:hover {
@@ -356,6 +370,13 @@
                 img.alt = art.name;
                 img.loading = "lazy";
                 card.appendChild(img);
+
+                if (art.is_sold) {
+                    const ribbon = document.createElement("span");
+                    ribbon.className = "sold-ribbon";
+                    ribbon.textContent = "SOLD";
+                    card.appendChild(ribbon);
+                }
 
                 const info = document.createElement("div");
                 info.className = "art-info";

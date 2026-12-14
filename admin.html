@@ -1440,8 +1440,37 @@
         price.textContent = "₹" + Number(art.price).toLocaleString("en-IN");
         body.appendChild(price);
 
+        const soldStatus = document.createElement("p");
+        soldStatus.className = "muted";
+        soldStatus.style.fontWeight = "bold";
+        soldStatus.style.color = art.is_sold ? "#9a3412" : "#0d7a4f";
+        soldStatus.textContent = art.is_sold
+          ? "🔴 Sold (original)"
+          : "🟢 Available";
+        body.appendChild(soldStatus);
+
         const actions = document.createElement("div");
         actions.className = "artwork-actions";
+
+        const toggleSoldBtn = document.createElement("button");
+        toggleSoldBtn.className = "edit-btn";
+        toggleSoldBtn.type = "button";
+        toggleSoldBtn.textContent = art.is_sold
+          ? "Mark as Available"
+          : "Mark as Sold";
+        toggleSoldBtn.addEventListener("click", async () => {
+          const { error } = await supabaseClient
+            .from("artworks")
+            .update({ is_sold: !art.is_sold })
+            .eq("id", art.id);
+
+          if (error) {
+            alert("Could not update: " + error.message);
+            return;
+          }
+
+          await loadArtworks();
+        });
 
         const editBtn = document.createElement("button");
         editBtn.className = "edit-btn";
@@ -1489,6 +1518,7 @@
           await loadArtworks();
         });
 
+        actions.appendChild(toggleSoldBtn);
         actions.appendChild(editBtn);
         actions.appendChild(deleteBtn);
         body.appendChild(actions);

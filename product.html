@@ -206,6 +206,9 @@
             <p id="artByline" style="font-size:14px; margin-bottom:8px;"></p>
             <p id="artDescription"></p>
             <p class="price" id="artPrice"></p>
+            <p id="soldBadge" style="display:none; font-weight:bold; color:#9a3412; margin-bottom:12px;">
+                ✅ This original has already been sold.
+            </p>
 
             <button class="button" id="buyNowBtn" type="button">
                 Buy Now
@@ -349,6 +352,11 @@
             byline.textContent = "By The Artistic Sukoon";
         }
 
+        if (artwork.is_sold) {
+            document.getElementById("soldBadge").style.display = "block";
+            document.getElementById("buyNowBtn").style.display = "none";
+        }
+
         setupUpiPayment(artwork);
     }
 
@@ -435,6 +443,22 @@
 
             if (userError || !user) {
                 throw new Error("Please log in again and retry.");
+            }
+
+            // Re-check right before charging money: someone else may have
+            // bought this original in the meantime.
+            const { data: freshArtwork } = await supabaseClient
+                .from("artworks")
+                .select("is_sold")
+                .eq("id", currentArtwork.id)
+                .maybeSingle();
+
+            if (freshArtwork && freshArtwork.is_sold) {
+                document.getElementById("soldBadge").style.display = "block";
+                document.getElementById("buyNowBtn").style.display = "none";
+                throw new Error(
+                    "Sorry, this original was just sold to another buyer."
+                );
             }
 
             // 1) Create the order row first (Awaiting Payment)
@@ -526,10 +550,22 @@
                             );
                         }
 
-                        checkoutMessage.style.color = "green";
-                        checkoutMessage.textContent =
-                            "Payment successful! Your order (ID: " + orderData.id +
-                            ") is confirmed.";
+                        if (verifyResult.duplicateSale) {
+                            checkoutMessage.style.color = "#9a3412";
+                            checkoutMessage.textContent =
+                                "Your payment was successful, but this original was " +
+                                "sold to another buyer a moment before yours. Your " +
+                                "order (ID: " + orderData.id + ") has been saved and " +
+                                "our team will contact you shortly for a refund or " +
+                                "to choose a different piece.";
+                        } else {
+                            checkoutMessage.style.color = "green";
+                            checkoutMessage.textContent =
+                                "Payment successful! Your order (ID: " + orderData.id +
+                                ") is confirmed.";
+                            document.getElementById("soldBadge").style.display = "block";
+                            document.getElementById("buyNowBtn").style.display = "none";
+                        }
 
                         await sendOrderEmails(
                             orderData, buyerName, buyerAddress, buyerPhone, user

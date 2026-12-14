@@ -112,9 +112,12 @@ Deno.serve(async (req) => {
       serviceRoleKey!
     );
 
+    const orderSelectCols =
+      order_table === "artwork_orders" ? "id, buyer_id, artwork_id" : "id, buyer_id";
+
     const { data: orderRow, error: fetchError } = await supabaseAdmin
       .from(order_table)
-      .select("id, buyer_id")
+      .select(orderSelectCols)
       .eq("id", order_id)
       .maybeSingle();
 
@@ -141,10 +144,37 @@ Deno.serve(async (req) => {
       );
     }
 
+    // ---- Original artworks are one-of-a-kind: make sure this payment
+    // is the one that actually "wins" the artwork, even if two buyers
+    // paid for it at almost the same moment. This update only succeeds
+    // if is_sold is still false, so only one of two racing requests
+    // can flip it.
+    let finalStatus = newStatus;
+    let duplicateSale = false;
+
+    if (order_table === "artwork_orders" && orderRow.artwork_id) {
+      const { data: soldRows, error: soldError } = await supabaseAdmin
+        .from("artworks")
+        .update({ is_sold: true })
+        .eq("id", orderRow.artwork_id)
+        .eq("is_sold", false)
+        .select("id");
+
+      if (soldError) {
+        console.error("mark artwork sold error:", soldError);
+      } else if (!soldRows || soldRows.length === 0) {
+        // Someone else's payment already claimed this artwork a moment
+        // earlier. This payment still succeeded, so the order is kept
+        // and flagged for the admin to manually refund.
+        duplicateSale = true;
+        finalStatus = "Paid - Already Sold (Refund Pending)";
+      }
+    }
+
     const { error: updateError } = await supabaseAdmin
       .from(order_table)
       .update({
-        status: newStatus,
+        status: finalStatus,
         razorpay_order_id,
         razorpay_payment_id,
       })
@@ -153,7 +183,7 @@ Deno.serve(async (req) => {
     if (updateError) throw updateError;
 
     return new Response(
-      JSON.stringify({ success: true, status: newStatus }),
+      JSON.stringify({ success: true, status: finalStatus, duplicateSale }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error) {
