@@ -324,6 +324,9 @@
             <button class="button" id="buyNowBtn" type="button">
                 Buy Now
             </button>
+            <button class="button secondary" id="wishlistBtn" type="button">
+                ♡ Save to Wishlist
+            </button>
             <a href="custom order.html" class="button secondary">
                 Enquire Instead
             </a>
@@ -499,6 +502,53 @@
 
         setupUpiPayment(artwork);
         loadReviews();
+        setupWishlistButton();
+    }
+
+    async function setupWishlistButton() {
+        const wishlistBtn = document.getElementById("wishlistBtn");
+        const { data: { user } } = await supabaseClient.auth.getUser();
+
+        if (!user) {
+            wishlistBtn.addEventListener("click", () => {
+                alert("Wishlist mein save karne ke liye pehle Login karein.");
+                window.location.href = "login.html";
+            });
+            return;
+        }
+
+        const { data: existing } = await supabaseClient
+            .from("wishlist")
+            .select("id")
+            .eq("user_id", user.id)
+            .eq("artwork_id", currentArtwork.id)
+            .maybeSingle();
+
+        let isSaved = !!existing;
+
+        function updateWishlistBtn() {
+            wishlistBtn.textContent = isSaved
+                ? "❤️ Saved to Wishlist"
+                : "♡ Save to Wishlist";
+        }
+        updateWishlistBtn();
+
+        wishlistBtn.addEventListener("click", async () => {
+            if (isSaved) {
+                const { error } = await supabaseClient
+                    .from("wishlist")
+                    .delete()
+                    .eq("user_id", user.id)
+                    .eq("artwork_id", currentArtwork.id);
+                if (!error) isSaved = false;
+            } else {
+                const { error } = await supabaseClient
+                    .from("wishlist")
+                    .insert({ user_id: user.id, artwork_id: currentArtwork.id });
+                if (!error) isSaved = true;
+            }
+            updateWishlistBtn();
+        });
     }
 
     const buyNowBtn = document.getElementById("buyNowBtn");

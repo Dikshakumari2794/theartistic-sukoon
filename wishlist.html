@@ -1,0 +1,327 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Wishlist | The Artistic Sukoon</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #fffdf9;
+            color: #123c3a;
+        }
+
+        header {
+            background: white;
+            padding: 20px 7%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            box-shadow: 0 2px 10px #00000010;
+        }
+
+        header a.logo {
+            color: #b76e79;
+            text-decoration: none;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        header nav a {
+            color: #123c3a;
+            text-decoration: none;
+            margin-left: 18px;
+            font-size: 14px;
+        }
+
+        main {
+            max-width: 1150px;
+            margin: 30px auto 60px;
+            padding: 0 18px;
+        }
+
+        h1 {
+            color: #b76e79;
+            margin-bottom: 20px;
+        }
+
+        #message {
+            color: #6b5b55;
+            text-align: center;
+            margin: 40px 0;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 22px;
+        }
+
+        .art-card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 18px #00000010;
+            position: relative;
+        }
+
+        .art-card img {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            display: block;
+            background: #f4eee5;
+        }
+
+        .sold-ribbon {
+            position: absolute;
+            top: 14px;
+            right: -32px;
+            transform: rotate(45deg);
+            background: #9a3412;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+            padding: 5px 40px;
+            box-shadow: 0 2px 6px #00000030;
+        }
+
+        .art-info {
+            padding: 14px;
+        }
+
+        .art-info h3 {
+            font-size: 16px;
+            margin-bottom: 6px;
+        }
+
+        .price {
+            font-weight: bold;
+            color: #b76e79;
+            margin-bottom: 10px;
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .view-btn {
+            flex: 1;
+            text-align: center;
+            padding: 9px 0;
+            background: #075e54;
+            color: white;
+            border-radius: 18px;
+            text-decoration: none;
+            font-size: 13px;
+        }
+
+        .remove-btn {
+            padding: 9px 14px;
+            border: 1px solid #b76e79;
+            background: white;
+            color: #b76e79;
+            border-radius: 18px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .locked-box {
+            text-align: center;
+            background: white;
+            border-radius: 14px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.07);
+            padding: 40px;
+        }
+
+        .locked-box a {
+            display: inline-block;
+            margin-top: 16px;
+            padding: 11px 26px;
+            background: #b76e79;
+            color: white;
+            border-radius: 20px;
+            text-decoration: none;
+        }
+
+        footer {
+            text-align: center;
+            background: #393331;
+            color: white;
+            padding: 22px;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <a href="index.html" class="logo">🎨 The Artistic Sukoon</a>
+    <nav>
+        <a href="index.html">Home</a>
+        <a href="shop.html">Shop</a>
+        <a href="my-orders.html">My Orders</a>
+    </nav>
+</header>
+
+<main>
+    <h1>♡ My Wishlist</h1>
+    <p id="message">Loading...</p>
+    <div class="grid" id="wishlistGrid"></div>
+</main>
+
+<footer>
+    <p>© 2026 The Artistic Sukoon</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+    const supabaseClient = window.supabase.createClient(
+        "https://lggdeyewxrqpzgqemrmr.supabase.co",
+        "sb_publishable_etpSTvH7sSkyGPd1qQqbbQ_WvSlvNSr"
+    );
+
+    const message = document.getElementById("message");
+    const grid = document.getElementById("wishlistGrid");
+
+    async function removeFromWishlist(userId, artworkId) {
+        const { error } = await supabaseClient
+            .from("wishlist")
+            .delete()
+            .eq("user_id", userId)
+            .eq("artwork_id", artworkId);
+
+        if (error) {
+            alert("Could not remove: " + error.message);
+            return;
+        }
+
+        await load();
+    }
+
+    async function load() {
+        const { data: { user } } = await supabaseClient.auth.getUser();
+
+        if (!user) {
+            message.style.display = "none";
+            grid.innerHTML = `
+                <div class="locked-box" style="grid-column:1/-1;">
+                    <h2>Please login</h2>
+                    <p>Login to see your saved artworks.</p>
+                    <a href="login.html">Login</a>
+                </div>
+            `;
+            return;
+        }
+
+        const { data: wishRows, error } = await supabaseClient
+            .from("wishlist")
+            .select("artwork_id")
+            .eq("user_id", user.id)
+            .order("created_at", { ascending: false });
+
+        if (error) {
+            message.textContent = "Could not load your wishlist.";
+            console.error(error);
+            return;
+        }
+
+        const artworkIds = (wishRows || []).map((r) => r.artwork_id);
+
+        if (artworkIds.length === 0) {
+            message.textContent =
+                "Your wishlist is empty. Browse the Shop and tap ♡ on anything you love.";
+            grid.innerHTML = "";
+            return;
+        }
+
+        const { data: artworks, error: artError } = await supabaseClient
+            .from("artworks")
+            .select("*")
+            .in("id", artworkIds);
+
+        if (artError) {
+            message.textContent = "Could not load artworks.";
+            console.error(artError);
+            return;
+        }
+
+        message.style.display = "none";
+        grid.innerHTML = "";
+
+        // Keep the saved order (most recently wishlisted first).
+        const byId = {};
+        (artworks || []).forEach((a) => { byId[a.id] = a; });
+
+        artworkIds.forEach((id) => {
+            const art = byId[id];
+            if (!art) return;
+
+            const card = document.createElement("article");
+            card.className = "art-card";
+
+            const img = document.createElement("img");
+            img.src = art.image_url;
+            img.alt = art.name;
+            card.appendChild(img);
+
+            if (art.is_sold) {
+                const ribbon = document.createElement("span");
+                ribbon.className = "sold-ribbon";
+                ribbon.textContent = "SOLD";
+                card.appendChild(ribbon);
+            }
+
+            const info = document.createElement("div");
+            info.className = "art-info";
+
+            const title = document.createElement("h3");
+            title.textContent = art.name;
+            info.appendChild(title);
+
+            const price = document.createElement("p");
+            price.className = "price";
+            price.textContent = "₹" + Number(art.price).toLocaleString("en-IN");
+            info.appendChild(price);
+
+            const actions = document.createElement("div");
+            actions.className = "actions";
+
+            const viewLink = document.createElement("a");
+            viewLink.className = "view-btn";
+            viewLink.href = "product.html?id=" + art.id;
+            viewLink.textContent = "View Details";
+            actions.appendChild(viewLink);
+
+            const removeBtn = document.createElement("button");
+            removeBtn.className = "remove-btn";
+            removeBtn.type = "button";
+            removeBtn.textContent = "Remove";
+            removeBtn.addEventListener("click", () =>
+                removeFromWishlist(user.id, art.id)
+            );
+            actions.appendChild(removeBtn);
+
+            info.appendChild(actions);
+            card.appendChild(info);
+            grid.appendChild(card);
+        });
+    }
+
+    load();
+</script>
+
+</body>
+</html>
