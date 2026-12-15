@@ -382,6 +382,9 @@
       <button class="nav-item" id="navArtists" type="button">
         🖌️ Artists
       </button>
+      <button class="nav-item" id="navReports" type="button">
+        📈 Reports
+      </button>
 
       <div class="sidebar-bottom">
         <button id="logoutButton" type="button">Logout</button>
@@ -709,6 +712,53 @@
         <div id="artistsContainer"></div>
       </section>
 
+      <!-- ===== REPORTS VIEW ===== -->
+      <section class="view" id="viewReports">
+        <div class="main-header">
+          <div>
+            <h2>Sales Reports</h2>
+            <p>Revenue and best-sellers across the whole store.</p>
+          </div>
+        </div>
+
+        <p id="reportsMessage" class="muted">Loading report...</p>
+
+        <div class="stat-grid" id="reportsStatGrid" style="display:none;">
+          <div class="stat-card">
+            <div class="stat-number" id="repTotalRevenue">–</div>
+            <div class="stat-label">Total Revenue</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-number" id="repArtworkRevenue">–</div>
+            <div class="stat-label">Artwork Sales (₹ / count)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-number" id="repDigitalRevenue">–</div>
+            <div class="stat-label">Digital Prints (₹ / count)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-number" id="repCourseRevenue">–</div>
+            <div class="stat-label">Course Enrollments (₹ / count)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-number" id="repCustomRevenue">–</div>
+            <div class="stat-label">Custom Orders (₹ / count)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-number" id="repRefundPending">–</div>
+            <div class="stat-label">Refund Pending (double-sold)</div>
+          </div>
+        </div>
+
+        <div id="reportsLists" style="display:none;">
+          <h3 style="margin:26px 0 10px;">🏆 Best-Selling Artworks</h3>
+          <div id="topArtworksList"></div>
+
+          <h3 style="margin:26px 0 10px;">🎓 Best-Selling Courses</h3>
+          <div id="topCoursesList"></div>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -732,6 +782,7 @@
     const navDigitalProducts = document.getElementById("navDigitalProducts");
     const navCourses = document.getElementById("navCourses");
     const navArtists = document.getElementById("navArtists");
+    const navReports = document.getElementById("navReports");
 
     const viewDashboard = document.getElementById("viewDashboard");
     const viewOrders = document.getElementById("viewOrders");
@@ -741,6 +792,7 @@
       document.getElementById("viewDigitalProducts");
     const viewCourses = document.getElementById("viewCourses");
     const viewArtists = document.getElementById("viewArtists");
+    const viewReports = document.getElementById("viewReports");
 
     const goToOrdersBtn = document.getElementById("goToOrdersBtn");
     const goToProductOrdersBtn =
@@ -759,6 +811,7 @@
     let digitalProductsLoaded = false;
     let coursesLoaded = false;
     let artistsLoaded = false;
+    let reportsLoaded = false;
 
     const views = {
       dashboard: { btn: navDashboard, section: viewDashboard },
@@ -769,7 +822,8 @@
         btn: navDigitalProducts, section: viewDigitalProducts
       },
       courses: { btn: navCourses, section: viewCourses },
-      artists: { btn: navArtists, section: viewArtists }
+      artists: { btn: navArtists, section: viewArtists },
+      reports: { btn: navReports, section: viewReports }
     };
 
     function showView(name) {
@@ -793,6 +847,9 @@
       if (name === "artists" && !artistsLoaded) {
         loadArtists();
       }
+      if (name === "reports" && !reportsLoaded) {
+        loadReports();
+      }
     }
 
     navDashboard.addEventListener("click", () => showView("dashboard"));
@@ -806,6 +863,7 @@
       showView("digitalProducts")
     );
     navCourses.addEventListener("click", () => showView("courses"));
+    navReports.addEventListener("click", () => showView("reports"));
     goToOrdersBtn.addEventListener("click", () => showView("orders"));
     goToProductOrdersBtn.addEventListener("click", () =>
       showView("productOrders")
@@ -878,6 +936,169 @@
       ).length;
       document.getElementById("statPaymentPending").textContent =
         paymentPending;
+    }
+
+    /* ===================== REPORTS ===================== */
+
+    function money(n) {
+      return "₹" + Number(n || 0).toLocaleString("en-IN");
+    }
+
+    function renderTopList(container, rows, emptyText) {
+      container.innerHTML = "";
+
+      if (!rows.length) {
+        container.innerHTML = '<p class="muted">' + emptyText + '</p>';
+        return;
+      }
+
+      rows.forEach((row, index) => {
+        const item = document.createElement("div");
+        item.style.display = "flex";
+        item.style.justifyContent = "space-between";
+        item.style.alignItems = "center";
+        item.style.background = "white";
+        item.style.borderRadius = "10px";
+        item.style.padding = "12px 16px";
+        item.style.marginBottom = "8px";
+        item.style.boxShadow = "0 2px 8px rgba(0,0,0,0.05)";
+        item.innerHTML =
+          '<span>' + (index + 1) + '. ' + row.name + '</span>' +
+          '<span class="muted">' + row.count +
+          (row.count === 1 ? ' sale' : ' sales') + ' · ' +
+          money(row.revenue) + '</span>';
+        container.appendChild(item);
+      });
+    }
+
+    async function loadReports() {
+      const reportsMessage = document.getElementById("reportsMessage");
+      const reportsStatGrid = document.getElementById("reportsStatGrid");
+      const reportsLists = document.getElementById("reportsLists");
+
+      reportsLoaded = true;
+      reportsMessage.textContent = "Loading report...";
+      reportsStatGrid.style.display = "none";
+      reportsLists.style.display = "none";
+
+      const [
+        artworkOrdersRes,
+        digitalOrdersRes,
+        enrollmentsRes,
+        customOrdersRes
+      ] = await Promise.all([
+        supabaseClient.from("artwork_orders").select("*"),
+        supabaseClient.from("digital_product_orders").select("*"),
+        supabaseClient.from("course_enrollments").select("*"),
+        supabaseClient.from("custom_orders").select("*")
+      ]);
+
+      if (artworkOrdersRes.error || digitalOrdersRes.error ||
+          enrollmentsRes.error || customOrdersRes.error) {
+        reportsMessage.textContent = "Could not load the report.";
+        console.error(
+          artworkOrdersRes.error || digitalOrdersRes.error ||
+          enrollmentsRes.error || customOrdersRes.error
+        );
+        return;
+      }
+
+      const artworkOrders = artworkOrdersRes.data || [];
+      const digitalOrders = digitalOrdersRes.data || [];
+      const enrollments = enrollmentsRes.data || [];
+      const customOrders = customOrdersRes.data || [];
+
+      const paidArtworkOrders = artworkOrders.filter(
+        o => o.status === "Payment Verified"
+      );
+      const refundPendingOrders = artworkOrders.filter(
+        o => o.status === "Paid - Already Sold (Refund Pending)"
+      );
+      const paidDigitalOrders = digitalOrders.filter(o => o.status === "Paid");
+      const paidEnrollments = enrollments.filter(o => o.status === "Paid");
+      const paidCustomOrders = customOrders.filter(
+        o => o.payment_status === "Paid"
+      );
+
+      const artworkRevenue = paidArtworkOrders.reduce(
+        (sum, o) => sum + Number(o.price || 0), 0
+      );
+      const digitalRevenue = paidDigitalOrders.reduce(
+        (sum, o) => sum + Number(o.price || 0), 0
+      );
+      const courseRevenue = paidEnrollments.reduce(
+        (sum, o) => sum + Number(o.price || 0), 0
+      );
+      const customRevenue = paidCustomOrders.reduce(
+        (sum, o) => sum + Number(o.quoted_price || 0), 0
+      );
+
+      const totalRevenue =
+        artworkRevenue + digitalRevenue + courseRevenue + customRevenue;
+
+      document.getElementById("repTotalRevenue").textContent =
+        money(totalRevenue);
+      document.getElementById("repArtworkRevenue").textContent =
+        money(artworkRevenue) + " / " + paidArtworkOrders.length;
+      document.getElementById("repDigitalRevenue").textContent =
+        money(digitalRevenue) + " / " + paidDigitalOrders.length;
+      document.getElementById("repCourseRevenue").textContent =
+        money(courseRevenue) + " / " + paidEnrollments.length;
+      document.getElementById("repCustomRevenue").textContent =
+        money(customRevenue) + " / " + paidCustomOrders.length;
+      document.getElementById("repRefundPending").textContent =
+        refundPendingOrders.length;
+
+      // Best-selling artworks (by number of verified orders)
+      const artworkCounts = {};
+      paidArtworkOrders.forEach(o => {
+        const key = o.artwork_id;
+        if (!artworkCounts[key]) {
+          artworkCounts[key] = {
+            name: o.artwork_name || ("Artwork #" + key),
+            count: 0,
+            revenue: 0
+          };
+        }
+        artworkCounts[key].count++;
+        artworkCounts[key].revenue += Number(o.price || 0);
+      });
+      const topArtworks = Object.values(artworkCounts)
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 5);
+
+      // Best-selling courses (by number of paid enrollments)
+      const courseCounts = {};
+      paidEnrollments.forEach(o => {
+        const key = o.course_id;
+        if (!courseCounts[key]) {
+          courseCounts[key] = {
+            name: o.course_title || ("Course #" + key),
+            count: 0,
+            revenue: 0
+          };
+        }
+        courseCounts[key].count++;
+        courseCounts[key].revenue += Number(o.price || 0);
+      });
+      const topCourses = Object.values(courseCounts)
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 5);
+
+      renderTopList(
+        document.getElementById("topArtworksList"),
+        topArtworks,
+        "No artwork sales yet."
+      );
+      renderTopList(
+        document.getElementById("topCoursesList"),
+        topCourses,
+        "No course enrollments yet."
+      );
+
+      reportsMessage.style.display = "none";
+      reportsStatGrid.style.display = "grid";
+      reportsLists.style.display = "block";
     }
 
     /* ===================== CUSTOM ORDERS ===================== */
