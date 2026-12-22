@@ -4,6 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Course | The Artistic Sukoon</title>
+    <meta name="description" content="Watch your enrolled drawing and painting course lessons on The Artistic Sukoon.">
+    <link rel="canonical" href="https://inquisitive-moxie-787f60.netlify.app/course-player.html">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Course | The Artistic Sukoon">
+    <meta property="og:description" content="Watch your enrolled drawing and painting course lessons on The Artistic Sukoon.">
+    <meta property="og:url" content="https://inquisitive-moxie-787f60.netlify.app/course-player.html">
+    <meta property="og:image" content="https://inquisitive-moxie-787f60.netlify.app/IMG-20260720-WA0003.jpg">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Course | The Artistic Sukoon">
+    <meta name="twitter:description" content="Watch your enrolled drawing and painting course lessons on The Artistic Sukoon.">
+    <meta name="twitter:image" content="https://inquisitive-moxie-787f60.netlify.app/IMG-20260720-WA0003.jpg">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
 
     <style>
@@ -664,6 +675,8 @@
             showMessage("Course not found.");
             return;
         }
+
+        document.title = course.title + " | The Artistic Sukoon";
 
         const { data: enrollment } = await supabaseClient
             .from("course_enrollments")
